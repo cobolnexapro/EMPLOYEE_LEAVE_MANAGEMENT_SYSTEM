@@ -1,0 +1,3489 @@
+
+
+Dcl-F Casedspf Workstn
+
+*******START OF PROGRAM*****
+Sfile (Adsbrd:rrn1)
+Sfile (Dltred:rrn3)
+Sfile (Mempdtls:rrn5)
+Sfile (Mapprove:rrn7)
+Sfile (Mcsts: RRN9) Sfile (Mvhldy:rrn10)
+Sfile (Elsts:rrnll) Sfile (Ecsts: RRN12)
+Sfile (Evhldy:rrn13);
+Sfile (Citywr:rrn2)
+Sfile (Vhldy:rrn4)
+Sfile (Mlevsts:rrn6)
+Sfile (Mlsts:rrn8)
+
+Dcl-F Emp master usage (*input output) keyed;
+Dcl-F Leaves usage (*input output) keyed;
+
+Dcl-S Rrn1 packed (4:0);
+Dcl-S Rrn2 packed (4:0);
+Dcl-S Rrn3 packed (4:0);
+Dcl-S Rrn4 packed (4:0);
+Dcl-S Rrn5 packed (4:0);
+Dcl-S Rrn6 packed (4:0);
+Del-S Rrn7 packed (4:0);
+Dcl-S Rrn8 packed (4:0);
+Dcl-S Rrn9 packed (4:0);
+Dcl-S Rrn10 packed (4:0);
+Dcl-S Rrnll packed (4:0);
+Dcl-S Rrn12 packed (4:0);
+Dcl-S Rrn13 packed (4:0);
+Del-S Dumid packed (6:0);
+Dcl-S Cnt packed (4:0);
+Dcl-S Cntl packed (4:0);
+Dcl-S Cnt2 packed (4:0);
+Del-S Rc packed (2:0);
+Dcl-S Tc packed (3:1);
+Dc1-S R1 packed (3:1);
+Del-S Rcl packed (2:0);
+Dcl-S Rc2 packed (2:0);
+Dc1-S Lpy packed (2:0);
+Dcl-S Pid packed (4:0);
+Dcl-S Nid packed (6:0);
+Dcl-S Aid packed (4:0);
+Dcl-S Did packed (4:0);
+Dcl-S MyCount packed (4:0);
+Dcl-S Ttlcnt packed (3:1);
+Dcl-S MyCountl packed (3:0);
+
+Del-S Dobl char(10);
+Dcl-S Dob2 char(10);
+Del-S Difdob char(10);
+Dcl-S Ndob char(10);
+Dcl-S Todl char(10);
+Dcl-S Datl char(10);
+Dcl-S Dat char(10);
+Del-S Dcy char(10);
+Dcl-S Dat2 char(10);
+Dcl-S Dat 3 char(10);
+Dcl-S Fdat char(10);
+Dcl-S Tdat char(10);
+Dcl-S Dojl char(10);
+Dcl-S Date comp char(10);
+Dcl-S Date compl char(10);
+Dcl-S Date three year char(10);
+Dcl-S Date curnt year char(10);
+Dcl-S Check_sat_sun_day packed (1:0);
+Dcl-S Check_sat sun_dayl packed (1:0);
+Dcl-S Arr packed (4:0) dim(8);
+Dcl-S I packed (1:0) inz (1);
+
+Dcl-S Mnth char(2);
+Dcl-S Mnthl char(2);
+Dcl-S Dnth1 char(2);
+Dcl-S Dnth char(2);
+Dcl-S Snth char(2);
+Dcl-S Tnth char(2);
+Dcl-S Stus char(1);
+Dcl-S Mnthdiff packed (2:0);
+Dcl-S Mnthmlt inthmlty packed (3:0);
+
+DCL-Ds M qualified;
+Eid packed(4:0);
+Naam varchar(30);
+Ecity varchar(20);
+Erole varchar(1);
+End-Ds m;
+
+Dcl-S Prole char(2);
+Dcl-S Psts char(2);
+Dcl-S Prsn char (20);
+Dcl-S Ccity char(40);
+Dcl-S Pcity char(40);
+Dcl-S Ppass varchar(20);
+Dcl-S Pname varchar(20);
+Dcl-S Aname varchar(20);
+
+Dcl-F Login usage ( input output) keyed;
+
+//Main procedure
+Exec sql set option commit *none, closqlcsr = *endmod;
+
+Dow *in03 = *off;
+  Exfmt loginsern;
+  Select;
+    When *in03 = *on;
+      Exsr $Endpgm sr;
+    When *in05 = *on;
+      Exsr $refresh sr;
+    Other;
+      Exsr $check_login_sr;
+  Endsl;
+Enddo;
+Exsr $endpgm_sr;
+//End of program
+
+Begsr $Endpgm sr;
+  *inlr *on;
+Endsr;
+
+//Refresh
+Begsr $refresh sr;
+  reset uid;
+  reset upass;
+  reset umsg;
+  *in05 *off;
+  *in12 *off;
+  *inll *off;
+Endsr;
+
+//Check for valid login password
+Begsr $check login sr;
+  If Uid = 0;
+    *IN11 *ON;
+    umsg = 'Id should not be blank';
+    reset upass;
+    *IN12 off;
+    leavesr;
+  Endif;
+
+  If inll = *off;
+    *in10 *on;
+  Endif;
+
+  Exec sql
+    Select 1.emp_lid, l.password,emp.role intopid, ppass, prole
+    from login 1
+    inner join emp_master emp on emp.emp_id = 1.emp_lid
+    where emp lid = :uid;
+
+  If sqlcode = 0;
+    Select;
+      When upass = *blank;
+        umsg = 'Password should not be blank';
+        uid pid;
+        *in12 *on;
+      When ppass <> upass;
+        umsg = 'Password is incorrect';
+        uid = pid;
+        *in12 *on;
+      When prole = 'A';
+        exsr $admin sr;
+      When prole = 'E';
+        Exsr $employee;
+      When prole = 'M';
+        Exsr $manager;
+    Endsl;
+  Else;
+    umsg = 'User not found for this id';
+    *inll = *on;
+  Endif;
+Endsr;
+
+//Admin dashboard
+Begsr $admin sr;
+  Dow *in03 = *off;
+    exsr $clearsr;
+    exsr $loadsr;
+    write footerl;
+    reset ad pos;
+    exfmt adsbrdct;
+    reset ftmsg;
+
+    Select;
+      When in12 = *on;
+        leave;
+        exsr $refresh_sr;
+      When in03 = *on;
+        exsr $endpgm sr;
+      When in06 = *on;
+        scrnvar = 'Add Employee';
+        addcntry = 'India';
+        exsr $add employee;
+      When in07 = *on;
+        exsr $addhld;
+      When in09 = *on;
+        exsr $checkappliedcompoff;
+      When in10 = *on;
+        exsr $checkholidaydata;
+      When inl1 = *on;
+        exsr $checkappliedleaves;
+      Other;
+        exsr $readc;
+    Endsl;
+  Enddo;
+Endsr;
+
+//Check data in holidays pf
+Begsr $checkholidaydata;
+  Exec sql
+    Select count(*) into: cnt1
+    from holidays;
+  If ent1 = 0;
+    ftmsg = 'No Holidays to Show';
+    reset cnt1;
+    leavesr;
+  Else;
+    exsr $vwhld;
+  Endif;
+Endsr;
+
+////check for apply data in comoff pf of manager
+Begsr $checkappliedcompoff;
+  Exec sql
+    Select count(*) into :cntl
+    from compoff c
+    inner join emp master e on e.emp = c.emp_cid
+    where c.status = 'p' and e.role = 'M';
+
+  If cnt1 = 0:
+    ftmsg = 'There is no applied compoff';
+    reset cntl;
+    leavesr;
+  Else;
+    Exsr $apcolmanager;
+  Endif;
+Endsr;
+
+//approve comp leaves of manager
+Begsr $apcolmanager;
+  Dow in03 = *off;
+    //clear
+    *in93 *off;
+    *in93 *on;
+    rrn7 = 0;
+
+    Exec sql declare C14 cursor for
+      Select 1.emp_cid, 1.work_date, 1.day_type, 1.status,e.emp_name
+      from compoff 1
+      inner join emp master e on e.emp id = 1.emp_cid
+      where 1.status = 'p' and e.role = 'M';
+
+    Exec sql open C14;
+    Exec sql fetch from C14 into m.eid, fdat, tdat, :stus, :aname;
+
+    Dow SQLCODE = 0;
+      RRN7 += 1;
+      MADCID = m.eid;
+      MADCWDATE = fdat;
+      MADCDTYPE = tdat;
+      MADCSTS = stus;
+      MADCNAME = aname;
+      write MAPPROVE;
+      Exec sql fetch from C14 into m.eid, fdat, tdat, :stus, :aname;
+    Enddo;
+    Exec sql close C14;
+
+    //display
+    Auser = 'ADMIN';
+    Write nfooter;
+    Exfmt MAPPROVEC;
+
+    If in12 = *on;
+      leavesr;
+    Endif;
+
+    Readc MAPPROVE;
+    Dow not seof();
+      *in71 = *on;
+      Select;
+        When MADCOPT = 1 and MADCSTS <> 'A';
+          Exec sql update compoff set status = 'A'
+          where emp_cid = :MADCID and WORK_DATE = :MADCWDATE;
+        When MADCOPT = 2 and (MADCSTS = 'A' OR MADCSTS = 'P');
+          Exec sql update compoff set status = 'D'
+          where emp_cid = :MADCID and WORK_DATE = :MADCWDATE;
+          Exec sql update leavebal set COMP_LEAVE = COMP_LEAVE + 1
+          where emp_bid = :MADCID;
+        When MADCOPT = 5;
+          Exsr $colevdrpmanager;
+        When in12 = *on;
+          leavesr;
+      Endsl;
+      Readc MAPPROVE;
+    Enddo;
+    *in71 *off;
+  Enddo;
+Endsr;
+
+// view comp leave description
+Begsr $colevdrpmanager;
+  Dow in03 = *off;
+    Exec sql
+      Select 1.emp_cid, 1.work date, 1.day type,l.reason, 1.status, 1.project_id, e.emp name
+      into: mcdid, : MCDWDATE, MCDDTYP, : MCDRSN, COSTS, : MCDPID, :mcdname
+      from compoff 1
+      inner join emp master e on e.emp id = 1.emp cid
+      where 1.emp_cid= madcid and 1.work date = :MADCWDATE;
+
+    Auserl = 'ADMIN';
+    Exfmt MCOMPDES;
+
+    Select;
+      When *in12 = *on;
+        leavesr;
+      When *in05 = *on;
+        reset MCDSELECT;
+      When mcdselect = 1 and COSTS <> 'A';
+        Exec sql update compoff set status = 'A'
+        where emp_cid = :MADCID AND work_date = MCDWDATE;
+        Exec sql update leavebal set COMP_LEAVE = COMP_LEAVE - 1
+        where emp_bid = MADCID;
+      When mcdselect = 2 and COSTS = 'A';
+        Exec sql update compoff set status = 'D'
+        where emp_cid = :MADCID and work_date = :MCDWDATE;
+        Exec sql update leavebal set COMP_LEAVE = COMP_LEAVE + 1
+        where emp_bid = MADCID;
+    Endsl;
+  Enddo;
+Endsr;
+
+//Check Manager applied leaves
+Begsr $checkappliedleaves;
+  Exec sql
+    Select count(*) into :cnt
+    from leaves 1
+    inner join emp master e on e.emp_id = 1.emp_lid
+    where 1.status = 'p' and e.role = 'M';
+
+  If cnt = 0;
+    ftmsg = 'There is no leaves applied';
+    leavesr;
+  Else;
+    Exsr $aplevmanager;
+  Endif;
+Endsr;
+
+//Manager's applied leaves approval
+Begsr $aplevmanager;
+  Dow *in03 = *off;
+    //clear
+    *in92 *off;
+    Write MLEVSTSC;
+    *in92 *on;
+    rrn6 = 0;
+
+    Exec sql declare Cll cursor for
+      Select 1.emp_lid, 1.from_date, 1.to_date, 1.total_day, 1.status,e.emp name
+      from leaves 1
+      inner join emp master e on e.emp id = 1.emp lid
+      where 1.status = 'p' and e.role = 'M';
+
+    Exec sql open C11;
+    Exec sql fetch from C11 into:m.eid :fdat :tdat :r1 :stus :aname;
+
+    Dow SQLCODE = 0;
+      RRN6 += 1;
+      MADID = m.eid;
+      MADFDATE = fdat;
+      MADTDATE = tdat;
+      MADTTLDAY = r1;
+      MADNAME = aname;
+      MASTS = stus;
+      write mlevsts;
+      Exec sql fetch from Cll into m.eid, fdat, tdat, :r1, :stus, :aname;
+    Enddo;
+    Exec sql close cl1;
+
+    //display
+    muser = 'ADMIN';
+    Write dltfooter;
+    Exfmt MLEVSTSC;
+
+    If in12 = *on;
+      leavesr;
+    Endif;
+
+    readc MLEVSTS;
+    Dow not seof();
+      *in70 = *on;
+      Select;
+        When in12 = *on;
+          leavesr;
+        When madopt = 1 and MASTS <> 'A' And MASTS <> 'C';
+          Exec sql update leaves set status = 'A'
+          where FROM_DATE = :MADFDATE;
+        When madopt = 2 and (MASTS = 'A' OR MASTS = 'P');
+          Exec sql update leaves set status = 'D'
+          where FROM_DATE = :MADFDATE;
+          Exec sql Select LEAVE TYPE, TOTAL_DAY into prole, :ttlcnt
+          from leaves
+          where from_date = :MADFDATE and emp_lid = madid;
+
+          Exec sql update leavebal set
+            CL = CASE :PROLE WHEN 'CL' THEN CL + TTLCNT ELSE CL END,
+            EL = CASE :PROLE WHEN 'EL' THEN EL + TTLCNT ELSE EL END,
+            COMP_LEAVE = CASE :PROLE WHEN 'CO' THEN COMP_LEAVE + :TTLCNT ELSE COMP_LEAVE END
+          where emp_bid = :MADID;
+        When madopt = 5;
+          Exsr $levdrpmanager;
+      Endsl;
+      Readc MLEVSTS;
+    Enddo;
+    *in70 *off;
+  Enddo;
+Endsr;
+
+// view leave description
+Begsr $levdrpmanager;
+  Dow in03 = *off;
+    Exec sql
+      Select 1.emp_lid, 1.from_date, 1.from_day, 1.to_date, 1.to_day, 1.total_day, 1.reason, 1.status, l.leave_type, e.emp_name, (lb.cl + lb.el + lb.COMP_LEAVE) as total_leave
+      into:mldid, : MLDFDATE, MLDFDAY, : MLDTDATE, :MLDTDAY, MLDTTLDAY, :MLDRSN, :MLDSTS, :MLDLTYP, :mldname, :MLDLBAL
+      from leaves 1
+      inner join emp master e on e.emp_id = 1.emp_lid
+      inner join leavebal lb on lb.emp_bid = 1.emp_lid
+      where 1.from_date = :MADFDATE And 1.emp_lid = :madid;
+
+    MUSER1 = 'ADMIN';
+    Exfmt MLEVDESC;
+
+    Select;
+      When inl2 = *on;
+        leave;
+      when *in05 = *on;
+        reset MLDSELECT;
+        reset MLDMSG;
+      When mldselect = 1 and MLDSTS <> 'A';
+        Exec sql update leaves set status = 'A'
+        where emp_lid = MLDID and from_date = MLDFDATE;
+      when mldselect = 2 and (MLDSTS = 'A' or MLDSTS = 'P');
+        Exec sql update leaves set status = 'D'
+        where emp_lid = :MLDID and from_date = :MLDFDATE;
+
+        Exec sql update leavebal set
+          CL = CASE: MLDLTYP WHEN 'CL' THEN CL + MLDTTLDAY ELSE CL END,
+          EL = CASE: MLDLTYP WHEN 'EL' THEN EL + MLDTTLDAY ELSE EL END,
+          COMP_LEAVE = CASE: MLDLTYP WHEN 'CO' THEN COMP_LEAVE + MLDTTLDAY ELSE COMP_LEAVE END
+        where emp_bid = MLDID;
+    Endsl;
+  Enddo;
+Endsr;
+
+// ADMIN ADD EMPLOYEE
+Begsr $clearsr;
+  *in88 *off;
+  write adsbrdct;
+  *in88 *on;
+  rrn1 = 0;
+Endsr;
+
+Begsr $loadsr;
+  Exec sql declare Cl cursor for
+    select emp_id, emp_name, city, role
+    from emp_master where emp_id >= :AD_POS
+    and role <> 'A' order by emp_id;
+
+  Exec sql open Cl;
+  Exec sql fetch from Cl into:m;
+  Dow SQLCODE = 0;
+    RRN1 += 1;
+    ep_id = m.eid;
+    ep_name = m.naam;
+    e_city = m.ecity;
+    e_role = m.erole;
+    ad_user = 'Admin';
+    write adsbrd;
+    exec sql fetch from cl into :m;
+  Enddo;
+  Exec sql close cl;
+Endsr;
+
+// Add Employee screen
+Begsr $add employee;
+  Dow *in03 = *off;
+    Exec sql select max (emp_id) into aid from emp_master;
+    empaid = aid + 1;
+    *in46 *on;
+    exfmt add_emp;
+    reset addmsg;
+
+    Select;
+      When *in03 = *on;
+        Exsr $endpgm_sr;
+      When *in12 = *on;
+        Reset add_emp;
+        leave;
+      When *in05 = *on;
+        Reset add_emp;
+        scrnvar = 'Add Employee';
+        addcntry = 'India';
+      When *in04 = *on AND csrfld = 'ADDGEN';
+        *in04 = *off;
+        Exfmt gen;
+        Exsr $select_gender_sr;
+        Exsr $check_add_emp_inp_sr;
+      When *in04 = *on and csrfld = 'ADDCITY';
+        *in04 = *off;
+        Exsr $city;
+        Exsr $check_add_emp_inp_sr;
+      When *in04 = *on and csrfld = 'ADDTEAM';
+        *in04 = *off;
+        Exfmt tem;
+        Exsr $team;
+        Exsr $check_add_emp_inp_sr;
+      When *in04 = *on and csrfld = 'ADDSTATUS';
+        *in04 = *off;
+        Exfmt emp_sts;
+        Exsr $stst;
+        Exsr $check_add_emp_inp_sr;
+      When *in04 = *on and csrfld = 'ADDROLE';
+        *in04 = *off;
+        If addrole = 'M';
+          Exfmt role_emp;
+          Exsr $role;
+          Exsr $check_add_emp_inp_sr;
+          Exec sql Select team, role into:pname :psts
+          from emp_master
+          where team = addteam and role = 'M';
+
+          if sqlcode = 0;
+            addmsg = 'Manager already Exists';
+            *in38 = *on;
+          endif;
+        Endif;
+      Other;
+        Exsr $check_add_emp_inp_sr;
+        Exsr $insert_sr;
+    Endsl;
+  Enddo;
+Endsr;
+
+//CITY SELECTION
+Begsr $city;
+  //clear
+  *in87 *off;
+  Write cityct;
+  *in87 *on;
+  rrn2 = 0;
+
+  //load
+  Exec sql declare C2 cursor for
+    Select * from cityname;
+  Exec sql open C2;
+  Exec sql fetch from C2 intoccity;
+
+  Dow SQLCODE = 0;
+    rrn2 += 1;
+    chosecity = ccity;
+    write citywr;
+    exec sql fetch from C2 into ccity;
+  Enddo;
+  Exec sql close c2;
+
+  //display
+  Exfmt cityct;
+  Readc citywr;
+  Dow not %eof();
+    *in20 = *on;
+    If choseopt = 1;
+      ADDCITY = chosecity;
+    Endif;
+    Readc citywr;
+  Enddo;
+  *in20 = *off;
+  Reset choseopt;
+endsr;
+
+//check valid inputs from add employee scree
+Begsr $check_add_emp_inp_sr;
+  //check for blank name
+  If adname = *blank;
+    exsr $clear_ind_sr;
+    *in21 = *on;
+    addmsg = 'Name should not be blank ';
+    leavesr;
+  Endif;
+
+  //check for valid name
+  If %check('ABCDEFGHIJKLMNOPQRSTUVWXYZ':%trim(adname)) <> 0;
+    exsr $clear_ind_sr;
+    *in21 = *on;
+    addmsg = 'Only Alphabetic Characters Allowed';
+    leavesr;
+  Endif;
+
+  If %len(%trim(adname)) < 3;
+    exsr $clear_ind_sr;
+    *in21 = *on;
+    addmsg = 'Name should be minimum 3 char long';
+    leavesr;
+  Endif;
+
+  //check for gender
+  If addgen = *blank;
+    exsr $clear_ind_sr;
+    *in22 = *on;
+    addmsg = 'gender should not be blank';
+    leavesr;
+  Endif;
+
+  //check for city
+  If ADDCITY = *blank;
+    exsr $clear_ind_sr;
+    *in23 = *on;
+    addmsg = 'city should not be blank';
+    leavesr;
+  Endif;
+
+  //check for empty dob
+  If adddb = 0 or addmb = 0 or addyb = 0;
+    addmsg = 'date should not be blank';
+    exsr $clear_ind_sr;
+    *in24 = *on;
+    leavesr;
+  Endif;
+
+  //check for dob
+  If (adddb = 1 and addmb > 31) or
+     (adddb = 2 and %rem(addyb : 4) = 0 and addmb > 29) or
+     (adddb = 2 and %rem(addyb : 4) <> 0 and addmb > 28) or
+     (adddb = 3 and addmb > 31) or
+     (adddb = 4 and addmb > 30) or
+     (adddb = 5 and addmb > 31) or
+     (adddb = 6 and addmb > 30) or
+     (adddb = 7 and addmb > 31) or
+     (adddb = 8 and addmb > 31) or
+     (adddb = 9 and addmb > 30) or
+     (adddb = 10 and addmb > 31) or
+     (adddb = 11 and addmb > 30) or
+     (adddb = 12 and addmb > 31);
+    addmsg = 'Invalid date ';
+    exsr $clear_ind_sr;
+    *in24 = *on;
+    leavesr;
+  Endif;
+
+  //check for empty doj
+  If addmj = 0 or adddj = 0 or addyj = 0;
+    addmsg = 'date of joining should not be blank';
+    exsr $clear_ind_sr;
+    *in25 = *on;
+    leavesr;
+  Endif;
+
+  //check for doj
+  If (addmj = 1 and adddj > 31) or
+     (addmj = 2 and %rem(addyj : 4) = 0 and adddj > 29) or
+     (addmj = 2 and %rem(addyj : 4) <> 0 and adddj > 28) or
+     (addmj = 3 and adddj > 31) or
+     (addmj = 4 and adddj > 30) or
+     (addmj = 5 and adddj > 31) or
+     (addmj = 6 and adddj > 30) or
+     (addmj = 7 and adddj > 31) or
+     (addmj = 8 and adddj > 31) or
+     (addmj = 9 and adddj > 30) or
+     (addmj = 10 and adddj > 31) or
+     (addmj = 11 and adddj > 30) or
+     (addmj = 12 and adddj > 31);
+    addmsg = 'Invalid date ';
+    exsr $clear_ind_sr;
+    *in25 = *on;
+    leavesr;
+  Endif;
+
+  //CHECK FOR DOJ AND BOB GAP = 18
+  If addyj - addyb < 18;
+    addmsg = 'Employee must be 18+';
+    exsr $clear_ind_sr;
+    *in25 = *on;
+    leavesr;
+  Endif;
+
+  //CHECK FOR ADDRESS
+  If empadd = *blank;
+    addmsg = 'Address should not be blank';
+    exsr $clear_ind_sr;
+    *in26 = *on;
+    leavesr;
+  Endif;
+
+  If %len(%trim(empadd)) < 4;
+    exsr $clear_ind_sr;
+    *in26 = *on;
+    addmsg = 'Address should be minimum 3 char long';
+    leavesr;
+  Endif;
+
+  //CHECK FOR PIN
+  If addpin = 0;
+    addmsg = 'Pincode should not be blank';
+    exsr $clear_ind_sr;
+    *in28 = *on;
+    leavesr;
+  Endif;
+
+  IF %len(%trim(%char(addpin))) < 6;
+    addmsg = 'Pincode must be of 6 digits';
+    exsr $clear_ind_sr;
+    *in28 = *on;
+    leavesr;
+  endif;
+
+  //CHECK FOR TEAM
+  If addteam = *blank;
+    addmsg = 'Team should not be blank';
+    exsr $clear_ind_sr;
+    *in29 = *on;
+    leavesr;
+  Endif;
+
+  //CHECK FOR PROJECT ID
+  If addprid = 0;
+    addmsg = 'Project id should not be blank';
+    exsr $clear_ind_sr;
+    *in30 = *on;
+    leavesr;
+  Endif;
+
+  //CHECK FOR Designation
+  If adddesig = *blank;
+    addmsg = 'Designation should not be blank';
+    exsr $clear_ind_sr;
+    *in31 = *on;
+    leavesr;
+  Endif;
+
+  //check for Designation
+  If %check('ABCDEFGHIJKLMNOPQRSTUVWXYZ':%trim(adddesig)) <> 0;
+    exsr $clear_ind_sr;
+    *in31 = *on;
+    addmsg = 'Only Alphabetic Characters Allowed';
+    leavesr;
+  Endif;
+
+  If %len(%trim(adddesig)) < 5;
+    exsr $clear_ind_sr;
+    *in31 = *on;
+    addmsg = 'Designation must be 5 char. long';
+    leavesr;
+  Endif;
+
+  //CHECK FOR MANAGER ID
+  If mid = 0;
+    exsr $clear_ind_sr;
+    addmsg = 'Manager id should not be blank';
+    *in32 = *on;
+    leavesr;
+  Endif;
+
+  //CHECK FOR MOBILE NO.
+  If addmob = 0;
+    addmsg = 'Mobile No should not be blank';
+    exsr $clear_ind_sr;
+    *in33 = *on;
+    leavesr;
+  Endif;
+
+  //CHECK FOR ALT MOBILE NO.
+  If addnmob = 0;
+    addmsg = 'Alt Mobile No should not be blank';
+    exsr $clear_ind_sr;
+    *in34 = *on;
+    leavesr;
+  Endif;
+
+  //CHECK FOR DUPLICATE NUMBER
+  If addnmob = addmob;
+    addmsg = 'Alt Mobile No should not be same';
+    exsr $clear_ind_sr;
+    *in34 = *on;
+    leavesr;
+  Endif;
+
+  //CHECK FOR EMPTY EMAIL OFC
+  If addemlofc = *blank;
+    addmsg = 'Email Office should not be blank';
+    exsr $clear_ind_sr;
+    *in35 = *on;
+    leavesr;
+  Endif;
+
+  //CHECK FOR VALID EMAIL OFFICE
+  Exec sql
+    Set :myCount = regexp_count( rtrim(:addemlofc), '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$');
+  If mycount = 1;
+    exsr $clear_ind_sr;
+  Else;
+    addmsg = 'Please enter valid office email id ';
+    exsr $clear_ind_sr;
+    *in35 = *on;
+    leavesr;
+  Endif;
+
+  //CHECK FOR EMPTY EMAIL PER
+  If addemlper = *blank;
+    addmsg = 'Email Personal should not be blank';
+    exsr $clear_ind_sr;
+    *in36 = *on;
+    leavesr;
+  Endif;
+
+  //CHECK FOR VALID EMAIL PERSONAL
+  Exec sql
+    Set :myCount = regexp_count( rtrim(:addemlper), '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$');
+  If mycount = 1;
+    *in36 = *off;
+    *in35 = *off;
+  Else;
+    addmsg = 'Please enter valid Per. email id ';
+    exsr $clear_ind_sr;
+    *in36 = *on;
+    *in35 = *off;
+    leavesr;
+  Endif;
+
+  //CHECK FOR SAME EMAIL
+  If addemlper = addemlofc;
+    addmsg = 'Email Personal should not be same';
+    exsr $clear_ind_sr;
+    *in36 = *on;
+    leavesr;
+  Endif;
+
+  //CHECK FOR STATUS
+  If addstatus = *blank;
+    addmsg = 'Status should not be blank';
+    exsr $clear_ind_sr;
+    *in37 = *on;
+    leavesr;
+  Endif;
+
+  //CHECK FOR ROLE
+  If addrole = *blank;
+    addmsg = 'Role should not be blank';
+    exsr $clear_ind_sr;
+    *in38 = *on;
+    leavesr;
+  Endif;
+
+  //clear indicators subroutine
+  Exsr $clear_ind_sr;
+
+Endsr;
+
+//*******************************************//
+
+//select gender
+Begsr $select_gender_sr;
+  If gende = 1;
+    addgen = 'male';
+  Elseif gende = 2;
+    addgen = 'female';
+  Endif;
+Endsr;
+
+//select team
+Begsr $team;
+  If teame = 1;
+    addteam = 'RPG_TEAM';
+    Exec Sql Select manager_id into :dumid from emp_master where team = 'RPG_TEAM' and role = 'M';
+    mid = dumid;
+    If sqlcode <> 0;
+      *in46 = *off;
+    Endif;
+  Elseif teame = 2;
+    addteam = 'COBOL_TEAM';
+    Exec Sql Select manager_id into :dumid from emp_master where team = 'COBOL_TEAM' and role = 'M';
+    mid = dumid;
+    If sqlcode <> 0;
+      *in46 = *off;
+    Endif;
+  Elseif teame = 3;
+    addteam = 'ANGULAR_TEAM';
+    Exec Sql Select manager_id into :dumid from emp_master where team = 'ANGULAR_TEAM' and role = 'M';
+    mid = dumid;
+    If sqlcode <> 0;
+      *in46 = *off;
+    Endif;
+  Elseif teame = 4;
+    addteam = 'JAVA_TEAM';
+    Exec Sql Select manager_id into :dumid from emp_master where team = 'JAVA_TEAM' and role = 'M';
+    mid = dumid;
+    If sqlcode <> 0;
+      *in46 = *off;
+    Endif;
+  Endif;
+Endsr;
+
+//SELECT STATUS
+Begsr $stst;
+  If sts = 1;
+    addstatus = 'A';
+  Elseif sts = 2;
+    addstatus = 'I';
+  Endif;
+Endsr;
+
+//SELECT ROLE
+Begsr $role;
+  If rol = 1;
+    addrole = 'E';
+  Elseif rol = 2;
+    addrole = 'M';
+  Endif;
+Endsr;
+
+//clear indicators
+Begsr $clear_ind_sr;
+  *in38 = *off;
+  *in37 = *off;
+  *in36 = *off;
+  *in35 = *off;
+  *in34 = *off;
+  *in33 = *off;
+  *in32 = *off;
+  *in31 = *off;
+  *in30 = *off;
+  *in29 = *off;
+  *in28 = *off;
+  *in26 = *off;
+  *in25 = *off;
+  *in24 = *off;
+  *in23 = *off;
+  *in21 = *off;
+  *in22 = *off;
+  *in09 = *off;
+  *in10 = *off;
+Endsr;
+
+//UPDATE EMP
+Begsr $updateemp;
+  scrnvar = 'Update Employee';
+  emp_id = ep_id;
+  chain emp_id emp_master;
+  empaid = emp_id;
+  adname = emp_name;
+  addgen = gender;
+  addcity = city;
+  ADDYB = %int(%subst(%char(dob) : 1 : 4));
+  ADDDB = %int(%subst(%char(dob) : 6 : 2));
+  ADDMB = %int(%subst(%char(dob) : 9 : 2));
+  ADDYJ = %int(%subst(%char(doj) : 1 : 4));
+  ADDMJ = %int(%subst(%char(doj) : 6 : 2));
+  ADDDJ = %int(%subst(%char(doj) : 9 : 2));
+  empadd = address;
+  addcntry = country;
+  addpin = pin_code;
+  addteam = team;
+  addprid = %int(project_id);
+  adddesig = desig;
+  mid = MANAGER_ID;
+  addmob = CONTACT_NO;
+  addnmob = EMER_NO;
+  addemlofc = EMAIL_O;
+  addemlper = EMAIL_P;
+  addstatus = STATUS;
+  addrole = ROLE;
+
+  Dow *in03 = *off;
+    *in39 = *on;
+    *in40 = *on;
+    *in46 = *on;
+    Exfmt add_emp;
+    reset addmsg;
+    Select;
+      When *in12 = *on;
+        *in39 = *off;
+        *in40 = *off;
+        Reset addmsg;
+        Reset add_emp;
+        leave;
+      When *in05 = *on;
+        reset add_emp;
+        scrnvar = 'Update Employee';
+        emp_id = ep_id;
+        chain emp_id emp_master;
+        empaid = emp_id;
+        adname = emp_name;
+        addgen = gender;
+        addcity = city;
+        ADDYB = %int(%subst(%char(dob) : 1 : 4));
+        ADDDB = %int(%subst(%char(dob) : 6 : 2));
+        ADDMB = %int(%subst(%char(dob) : 9 : 2));
+        ADDYJ = %int(%subst(%char(doj) : 1 : 4));
+        ADDMJ = %int(%subst(%char(doj) : 6 : 2));
+        ADDDJ = %int(%subst(%char(doj) : 9 : 2));
+        empadd = address;
+        addcntry = country;
+        addpin = pin_code;
+        addteam = team;
+        addprid = %int(project_id);
+        adddesig = desig;
+        mid = MANAGER_ID;
+        addmob = CONTACT_NO;
+        addnmob = EMER_NO;
+        addemlofc = EMAIL_O;
+        addemlper = EMAIL_P;
+        addstatus = STATUS;
+        addrole = ROLE;
+        reset addmsg;
+      Other;
+        Exsr $check_add_emp_inp_sr;
+        Exsr $updtable_emp_sr;
+    Endsl;
+  Enddo;
+Endsr;
+
+Begsr $readc;
+  Readc adsbrd;
+  i = 1;
+  Dow not %eof();
+    *in49 = *on;
+    Select;
+      When epopt = 2;
+        Exsr $updateemp;
+      When epopt = 5;
+        Exsr $viewemp;
+      When epopt = 4;
+        arr(i) = ep_id;
+        i = i + 1;
+    Endsl;
+    Readc adsbrd;
+  Enddo;
+  If epopt = 4;
+    Exsr $delete;
+  Endif;
+  *in49 = *off;
+  Reset epopt;
+Endsr;
+
+//insert employee record into table
+Begsr $insert_sr;
+  If *in21 = *off and *in22 = *off and *in23 = *off and *in24 = *off and *in25 = *off and *in26 = *off and *in27 = *off and *in28 = *off and *in29 = *off and *in30 = *off and *in31 = *off and *in32 = *off and *in33 = *off and *in34 = *off and *in35 = *off and *in36 = *off and *in37 = *off and *in38 = *off ;
+
+    If %len(%trim(%Char(adddb))) = 1;
+      mnth1 = '0' + %trim(%Char(adddb)) ;
+    Else;
+      mnth1 = %Char(adddb);
+    Endif;
+
+    If %len(%trim(%Char(addmb))) = 1;
+      dnth1 = '0' + %trim(%Char(addmb)) ;
+    Else;
+      dnth1 = %Char(addmb);
+    Endif;
+
+    dob1 = %char(addyb)+ '-' + mnth1 + '-' + dnth1;
+
+    If %len(%trim(%Char(addmj))) = 1;
+      mnth = '0' + %trim(%Char(addmj)) ;
+    Else;
+      mnth = %Char(addmj);
+    Endif;
+
+    If %len(%trim(%Char(adddj))) = 1;
+      dnth = '0' + %trim(%Char(adddj)) ;
+    Else;
+      dnth = %Char(adddj);
+    Endif;
+
+    dob2 = %char(addyj)+ '-' + mnth + '-' + dnth;
+
+    Exec sql
+      Insert into EMP_MASTER
+      (EMP_ID,EMP_NAME,ADDRESS,PIN_CODE,CITY,COUNTRY,CONTACT_NO
+      ,EMER_NO,GENDER,DOB,DOJ,EMAIL_P,EMAIL_O,TEAM,PROJECT_ID
+      ,MANAGER_ID ,ROLE,DESIG,STATUS)
+      VALUES
+      ( :EMPAID , left(:ADNAME , 30) , left(:EMPADD , 50) , :ADDPIN , :ADDCITY , :ADDCNTRY , :ADDMOB , :ADDNMOB , left(:ADDGEN , 1) , :DOB1 , :DOb2 , left(:ADDEMLPER , 30) , left(:ADDEMLOFC , 30) , left(:ADDTEAM , 12) , :ADDPRID , :MID , :ADDROLE , :ADDDESIG, :ADDSTATUS );
+
+    If sqlcode = 0;
+      Exec sql insert into login (emp_lid , password) values (:EMPAID , '12345678');
+      Exec sql insert into leavebal (emp_bid , LST_UPDT) values (:EMPAID , :dob2);
+      addmsg = 'Employee Added Succesfuly';
+      exfmt add_emp;
+      reset add_emp;
+      scrnvar = 'Add Employee';
+      addcntry = 'India';
+    Else;
+      addmsg = 'something went wrong';
+    Endif;
+  Endif;
+Endsr;
+
+//update employee record into table
+Begsr $updtable_emp_sr ;
+  Select;
+    When *in03 = *on;
+      exsr $endpgm_sr;
+    When *in04 = *on and csrfld = 'ADDCITY';
+      Exsr $city;
+      Exsr $check_add_emp_inp_sr;
+    When *in04 = *on and csrfld = 'ADDTEAM';
+      *in04 = *off;
+      Exfmt tem;
+      Exsr $team;
+      Exsr $check_add_emp_inp_sr;
+    When *in04 = *on and csrfld = 'ADDSTATUS';
+      *in04 = *off;
+      Exfmt emp_sts;
+      Exsr $stst;
+      Exsr $check_add_emp_inp_sr;
+    When *in04 = *on and csrfld = 'ADDROLE' and addrole <> 'A' and addrole = 'E' ;
+      *in04 = *off;
+      Exec sql Select team , role into :pname , :psts from emp_master where team = :addteam and role = 'M';
+      If sqlcode = 0;
+        addmsg = 'Manager Already Exists';
+        LEAVESR;
+      Else;
+        Exfmt role_emp;
+        Exsr $role;
+        Exsr $check_add_emp_inp_sr;
+      Endif;
+    When *in04 = *on and csrfld = 'ADDROLE' and addrole <> 'A' and addrole = 'M' ;
+      *in04 = *off;
+      addmsg = 'Manager Role can not be changed';
+      leavesr;
+  Endsl;
+
+  If *in21 = *off and *in22 = *off and *in23 = *off and *in24 = *off and *in25 = *off and *in26 = *off and *in27 = *off and *in28 = *off and *in29 = *off and *in30 = *off and *in31 = *off and *in32 = *off and *in33 = *off and *in34 = *off and *in35 = *off and *in36 = *off and *in37 = *off and *in38 = *off ;
+
+    If %len(%trim(%Char(adddb))) = 1;
+      mnth1 = '0' + %trim(%Char(adddb)) ;
+    Else;
+      mnth1 = %Char(adddb);
+    Endif;
+
+    If %len(%trim(%Char(addmb))) = 1;
+      dnth1 = '0' + %trim(%Char(addmb)) ;
+    Else;
+      dnth1 = %Char(addmb);
+    Endif;
+
+    dob1 = %char(addyb)+ '-' + mnth1 + '-' + dnth1;
+
+    If %len(%trim(%Char(addmj))) = 1;
+      mnth = '0' + %trim(%Char(addmj)) ;
+    Else;
+      mnth = %Char(addmj);
+    Endif;
+
+    If %len(%trim(%Char(adddj))) = 1;
+      dnth = '0' + %trim(%Char(adddj)) ;
+    Else;
+      dnth = %Char(adddj);
+    Endif;
+
+    dob2 = %char(addyj)+ '-' + mnth + '-' + dnth;
+
+    Select;
+      When empaid = emp_id and adname = emp_name and addgen = gender and addcity = city and ADDYB = %int(%subst(%char(dob) : 1 : 4)) and ADDDB = %int(%subst(%char(dob) : 6 : 2)) and ADDMB = %int(%subst(%char(dob) : 9 : 2)) and ADDYJ = %int(%subst(%char(doj) : 1 : 4)) and ADDMJ = %int(%subst(%char(doj) : 6 : 2)) and ADDDJ = %int(%subst(%char(doj) : 9 : 2)) and empadd = address and addcntry = country and addpin = pin_code and addteam = team and addprid = %int(project_id) and adddesig = desig and mid = MANAGER_ID and addmob = CONTACT_NO and addnmob = EMER_NO and addemlofc = EMAIL_O and addemlper = EMAIL_P and addstatus = STATUS and addrole = ROLE;
+        addmsg = 'No change found';
+      Other;
+        Exec sql Update EMP_MASTER set ADDRESS = left(:EMPADD , 50) , PIN_CODE = :ADDPIN , CITY = :ADDCITY , COUNTRY = :ADDCNTRY , CONTACT_NO = :ADDMOB , EMER_NO = :ADDNMOB , GENDER = left(:ADDGEN , 1) , DOB = :DOB1 , DOJ = :DOB2 , EMAIL_P = left(:ADDEMLPER , 30) , EMAIL_O = left(:ADDEMLOFC , 30) , TEAM = left(:ADDTEAM , 12) , PROJECT_ID = :ADDPRID , MANAGER_ID = :MID , ROLE = :ADDROLE , DESIG = :ADDDESIG , STATUS = :ADDSTATUS Where EMP_ID = :EMPAID;
+
+        If sqlcode = 0;
+          addmsg = 'Employee Info Updated Successfuly';
+          scrnvar = 'Update Employee';
+          addcntry = 'India';
+          leavesr;
+        Else;
+          addmsg = %char(sqlcode);
+        Endif;
+    Endsl;
+
+    If *in03 = *on;
+      Exsr $endpgm_sr;
+    Endif;
+  Endif;
+Endsr;
+
+// VIEW EMP
+Begsr $viewemp;
+  Dow *in03 = *off;
+    reset addmsg;
+    scrnvar = 'View Employee';
+    *in39 = *on;
+    *in40 = *on;
+    *in41 = *on;
+    *in42 = *on;
+    *in43 = *on;
+    *in44 = *on;
+    *in45 = *on;
+    *in46 = *on;
+    *in47 = *on;
+    *in48 = *on;
+    *in49 = *on;
+    *in50 = *on;
+    emp_id = ep_id;
+    chain emp_id emp_master;
+    empaid = emp_id;
+    adname = emp_name;
+    addgen = gender;
+    addcity = city;
+    ADDYB = %int(%subst(%char(dob) : 1 : 4));
+    ADDDB = %int(%subst(%char(dob) : 6 : 2));
+    ADDMB = %int(%subst(%char(dob) : 9 : 2));
+    ADDYJ = %int(%subst(%char(doj) : 1 : 4));
+    ADDMJ = %int(%subst(%char(doj) : 6 : 2));
+    ADDDJ = %int(%subst(%char(doj) : 9 : 2));
+    empadd = address;
+    addcntry = country;
+    addpin = pin_code;
+    addteam = team;
+    addprid = %int(project_id);
+    adddesig = desig;
+    mid = MANAGER_ID;
+    addmob = CONTACT_NO;
+    addnmob = EMER_NO;
+    addemlofc = EMAIL_O;
+    addemlper = EMAIL_P;
+    addstatus = STATUS;
+    addrole = ROLE;
+
+    *in39 = *on;
+    *in40 = *on;
+    Exfmt add_emp;
+    Select;
+      When *in12 = *on;
+        *in39 = *off;
+        *in40 = *off;
+        *in41 = *off;
+        *in42 = *off;
+        *in43 = *off;
+        *in44 = *off;
+        *in45 = *off;
+        *in46 = *off;
+        *in47 = *off;
+        *in48 = *off;
+        *in49 = *off;
+        *in50 = *off;
+        Reset add_emp;
+        leavesr;
+    Endsl;
+  Enddo;
+Endsr;
+
+// DELETE RECORDS
+Begsr $delete;
+  //clear
+  *in89 = *off;
+  Write dltrcnt;
+  *in89 = *on;
+  rrn3 = 0;
+
+  //load
+  For i = 1 to %elem(arr);
+    did = arr(i);
+    exec sql Select emp_id , emp_name , city , role into :pid , :pname , :pcity , :prole from emp_master where emp_id = :did;
+    If SQLCODE = 0;
+      rrn3 += 1;
+      dltid = pid;
+      dltname = pname;
+      dltrole = prole;
+      dltcity = pcity;
+      write dltrcd;
+    Endif ;
+  Endfor;
+
+  //display
+  Write dltfooter;
+  Exfmt dltrcnt;
+  If *in03 = *on;
+    exsr $endpgm_sr;
+  Endif;
+  If *in12 = *on;
+    reset arr;
+    leavesr;
+  Endif;
+
+  //delete
+  For i = 1 to %elem(arr);
+    did = arr(i);
+    Exec sql delete from emp_master where emp_id = :did;
+    Exec sql delete from leavebal where emp_bid = :did;
+    Exec sql delete from leaves where emp_lid = :did;
+    Exec sql delete from compoff where emp_cid = :did;
+    Exec sql delete from login where emp_lid = :did;
+  Endfor;
+Endsr;
+
+//add holiday
+Begsr $addhld;
+  Dow *in03 = *off;
+    Exfmt adhld;
+    //check for valid holiday date
+
+    Select;
+      When *in12 = *on;
+        leavesr;
+      When ahmonth = 0 or ahdin = 0 or ahyear = 0;
+        ahmsg = 'Date should not be blank';
+        *in51 = *on;
+      //check for date
+      When *in05 = *on;
+        Reset adhld;
+      When (ahmonth = 1 and ahdin > 31) or
+           (ahmonth = 2 and %rem(ahyear : 4) = 0 and ahdin > 29) or
+           (ahmonth = 2 and %rem(ahyear : 4) <> 0 and ahdin > 28) or
+           (ahmonth = 3 and ahdin > 31) or
+           (ahmonth = 4 and ahdin > 30) or
+           (ahmonth = 5 and ahdin > 31) or
+           (ahmonth = 6 and ahdin > 30) or
+           (ahmonth = 7 and ahdin > 31) or
+           (ahmonth = 8 and ahdin > 31) or
+           (ahmonth = 9 and ahdin > 30) or
+           (ahmonth = 10 and ahdin > 31) or
+           (ahmonth = 11 and ahdin > 30) or
+           (ahmonth = 12 and ahdin > 31);
+        ahmsg = 'Invalid date ';
+        *in51 = *on;
+      Other;
+        Exsr $adhld;
+    Endsl;
+  Enddo;
+Endsr;
+
+Begsr $adhld;
+  If %len(%trim(%Char(AHMONTH))) = 1;
+    mnth = '0' + %trim(%Char(AHMONTH)) ;
+  Else;
+    mnth = %Char(AHMONTH);
+  Endif;
+
+  If %len(%trim(%Char(AHDIN))) = 1;
+    dnth = '0' + %trim(%Char(AHDIN)) ;
+  Else;
+    dnth = %Char(AHDIN);
+  Endif;
+
+  dob1 = %char(AHYEAR)+ '-' + mnth + '-' + dnth;
+
+  Exec sql
+    SELECT CASE DAYOFWEEK(:dob1)
+      WHEN 1 THEN 'SUNDAY'
+      WHEN 2 THEN 'MONDAY'
+      WHEN 3 THEN 'TUESDAY'
+      WHEN 4 THEN 'WEDNESDAY'
+      WHEN 5 THEN 'THURSDAY'
+      WHEN 6 THEN 'FRIDAY'
+      ELSE 'SATURDAY'
+    END CASE into :AHDAY
+    FROM SYSIBM.SYSDUMMY1;
+
+  Exec sql Select date into :dat1 from holidays where date = :dob1;
+  If dat1 = dob1;
+    ahmsg = 'Holiday date Exist in Calander';
+    *in51 = *on;
+    leavesr;
+  Endif;
+
+  If ahremarks = *blank;
+    ahmsg = 'Remarks should not be blank';
+    *in53 = *on;
+    *in51 = *off;
+  Else;
+    Exec sql Insert into holidays ( DATE , DAY , REMARKS ) values ( :dob1 , :ahday , :ahremarks );
+    If sqlcode = 0;
+      ahmsg = 'Successfully Added';
+      *In53 = *off;
+      *In51 = *off;
+      Exfmt adhld;
+      Reset adhld;
+    Else;
+      ahmsg = 'Something went wrong';
+    Endif;
+  Endif;
+Endsr;
+
+// VIEW HOLIDAY
+Begsr $vwhld;
+  Dow *in03 = *off;
+    //Clear
+    *in69 = *off;
+    Write VHLDYCNT;
+    *in69 = *on;
+    rrn4 = 0;
+
+    //load
+    Exec sql declare C3 cursor for Select date , day , remarks from holidays;
+    Exec sql open C3;
+    Exec sql fetch from C3 into :dat1 , :pname , :pcity ;
+
+    Dow SQLCODE = 0;
+      rrn4 += 1;
+      vhyrs = %int(%subst(%char(dat1) : 1 : 4));
+      vhmon = %int(%subst(%char(dat1) : 6 : 2));
+      vhdin = %int(%subst(%char(dat1) : 9 : 2));
+      vhday = pname;
+      vhremark = pcity;
+      write VHLDY;
+      Exec sql fetch from C3 into :dat1 , :pname , :pcity ;
+    Enddo;
+
+    Exec sql close c3;
+
+    //display
+    Write dltfooter;
+    Exfmt VHLDYCNT;
+    If *in12 = *on;
+      leavesr;
+    Endif;
+    Readc vhldy;
+    Dow not %eof();
+      *in55 = *on;
+      Select;
+        When vhopt = 2;
+          Exsr $updhld;
+        When vhopt = 4;
+          Exsr $dlthld;
+      Endsl;
+      Readc vhldy;
+    Enddo;
+  Enddo;
+Endsr;
+
+//update holiday
+Begsr $updhld;
+  upmonth = vhmon;
+  updin = vhdin;
+  upyear = vhyrs;
+  upday = vhday;
+  upremarks = vhremark;
+  Dow *in03 = *off;
+    Exfmt uphld;
+    Reset upmsg;
+    //check for valid holiday date
+
+    Select;
+      When *in12 = *on;
+        leavesr;
+      When *in05 = *on;
+        reset uphld;
+        reset upmsg;
+        upmonth = vhmon;
+        updin = vhdin;
+        upyear = vhyrs;
+        upday = vhday;
+        upremarks = vhremark;
+      When upmonth = 0 or updin = 0 or upyear = 0;
+        upmsg = 'Date should not be blank';
+        *in54 = *on;
+      //check for date
+      When (upmonth = 1 and updin > 31) or
+           (upmonth = 2 and %rem(upyear : 4) = 0 and updin > 29) or
+           (upmonth = 2 and %rem(upyear : 4) <> 0 and updin > 28) or
+           (upmonth = 3 and updin > 31) or
+           (upmonth = 4 and updin > 30) or
+           (upmonth = 5 and updin > 31) or
+           (upmonth = 6 and updin > 30) or
+           (upmonth = 7 and updin > 31) or
+           (upmonth = 8 and updin > 31) or
+           (upmonth = 9 and updin > 30) or
+           (upmonth = 10 and updin > 31) or
+           (upmonth = 11 and updin > 30) or
+           (upmonth = 12 and updin > 31);
+        upmsg = 'Invalid date ';
+        *in54 = *on;
+      Other;
+        Exsr $viewupdthld;
+        Exsr $upddtahld;
+    Endsl;
+  Enddo;
+Endsr;
+
+Begsr $viewupdthld;
+  If %len(%trim(%Char(UPMONTH))) = 1;
+    mnth = '0' + %trim(%Char(UPMONTH)) ;
+  Else;
+    mnth = %Char(UPMONTH);
+  Endif;
+
+  If %len(%trim(%Char(UPDIN))) = 1;
+    dnth = '0' + %trim(%Char(UPDIN)) ;
+  Else;
+    dnth = %Char(UPDIN);
+  Endif;
+
+  dob1 = %char(UPYEAR)+ '-' + mnth + '-' + dnth;
+
+  Exec sql
+    SELECT CASE DAYOFWEEK(:dob1)
+      WHEN 1 THEN 'SUNDAY'
+      WHEN 2 THEN 'MONDAY'
+      WHEN 3 THEN 'TUESDAY'
+      WHEN 4 THEN 'WEDNESDAY'
+      WHEN 5 THEN 'THURSDAY'
+      WHEN 6 THEN 'FRIDAY'
+      ELSE 'SATURDAY'
+    END CASE into :UPDAY
+    FROM SYSIBM.SYSDUMMY1;
+
+  Exec sql Select date into :dat1 from holidays where date = :dob1;
+  If dat1 = dob1;
+    upmsg = 'Holiday date Exist in Calander';
+    *in54 = *on;
+    leavesr;
+  Endif;
+
+  If upremarks = *blank;
+    upmsg = 'Remarks should not be blank';
+    *in56 = *on;
+    *in54 = *off;
+    leavesr;
+  Endif;
+
+  // clear indicators
+  *in56 = *off;
+  *in54 = *off;
+Endsr;
+
+// update holiday
+Begsr $upddtahld;
+  If *in54 = *off and *in56 = *off;
+    Exec sql update holidays set DATE = :dob1 , DAY = :upday , REMARKS = :upremarks Where day = :vhday or remarks = :vhremark;
+
+    If sqlcode = 0;
+      upmsg = 'Successfully Updated';
+      *In56 = *off;
+      *in54 = *off;
+      vhmon = %int(mnth);
+      vhdin = %int(dnth);
+      vhyrs = %int(upyear);
+      leavesr;
+    Else;
+      upmsg = 'Something went wrong';
+      Leavesr;
+    Endif;
+  Endif;
+Endsr;
+
+//delete holiday
+Begsr $dlthld;
+  Exec sql Delete from holidays where DAY = :VHDAY;
+Endsr;
+
+// MANAGER SCREEN
+Begsr $manager;
+  Exsr $autoleavesupdt;
+  Dow *in03 = *off;
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    MTEAM = pname;
+    Exfmt mgdsbrd;
+    reset mmsg;
+
+    // adding leaves into leaves balance
+    dat1 = *blank;
+    Exec sql Select DOJ into :dat1 from emp_master where emp_id = :uid;
+
+    Select;
+      When *in12 = *on;
+        reset uid;
+        reset upass;
+        leavesr;
+      When *in05 = *on;
+        reset mmsg;
+        reset mselect;
+      When mselect = 1;
+        Exsr $vwemp;
+      When mselect = 2;
+        Exsr $checkforleavesdata;
+      When mselect = 3;
+        Exsr $checkdatacompoff;
+      When mselect = 4;
+        Exsr $checkleavebalman;
+      When mselect = 5;
+        Exsr $applyleaves;
+      When mselect = 6;
+        Exsr $checkapldata;
+      When mselect = 7;
+        Exsr $checkdatacompoffsts;
+      When mselect = 8;
+        Exsr $checkholidaydataman;
+      When mselect = 9;
+        Exsr $chngpass;
+      When mselect = 10;
+        reset uid;
+        reset upass;
+        leavesr;
+    Endsl;
+  Enddo;
+Endsr;
+
+//check for leave balance
+Begsr $checkleavebalman;
+  Reset cnt2;
+  Exec sql select COMP_LEAVE into :cnt2 from leavebal where emp_bid = :uid;
+
+  If sqlcode = 100;
+    reset cnt2;
+  endif;
+
+  If cnt2 = 0;
+    mmsg = 'Not enough balance to apply';
+    reset cnt2;
+    leavesr;
+  Else;
+    Exsr $applyco;
+  Endif;
+Endsr;
+
+////check for data in leaves pf
+Begsr $checkforleavesdata;
+  Exec sql Select count(*) into :cnt from leaves l inner join emp_master e on e.emp_id = l.emp_lid where l.status = 'P' and e.team = :mteam and e.role = 'E';
+  If cnt = 0;
+    mmsg = 'There is no leaves updated';
+    leavesr;
+  Else;
+    Exsr $aplev;
+  Endif;
+Endsr;
+
+////check for apply data in leaves pf
+Begsr $checkapldata;
+  Exec sql Select count(*) into :cnt1 from leaves where emp_lid = :uid;
+  If cnt1 = 0;
+    mmsg = 'There is no applied leaves';
+    reset cnt1;
+    leavesr;
+  Else;
+    Exsr $leavests;
+  Endif;
+Endsr;
+
+////check for apply data in comoff pf
+Begsr $checkdatacompoff;
+  Exec sql Select count(*) into :cnt1 from compoff c inner join emp_master e on e.emp_id = c.emp_cid where c.status = 'P' and e.team = :mteam and e.role = 'E';
+
+  If cnt1 = 0;
+    mmsg = 'There is no applied compoff';
+    reset cnt1;
+    leavesr;
+  Else;
+    Exsr $apcol;
+  Endif;
+Endsr;
+
+////check for apply data in comoff pf status
+Begsr $checkdatacompoffsts;
+  Exec sql Select count(*) into :cnt1 from compoff where emp_cid = :uid;
+  If cnt1 = 0;
+    mmsg = 'There is no applied compoff';
+    reset cnt1;
+    leavesr;
+  Else;
+    Exsr $coleavests;
+  Endif;
+Endsr;
+
+//check data in holidays pf
+Begsr $checkholidaydataman;
+  Exec sql select count(*) into :cnt1 from holidays;
+  If cnt1 = 0;
+    mmsg = 'No Holidays to Show';
+    reset cnt1;
+    leavesr;
+  Else;
+    Exsr $manvwhld;
+  Endif;
+Endsr;
+
+//view employee
+Begsr $vwemp;
+  Dow *in03 = *off;
+    If *in12 = *on;
+      leavesr;
+    Endif;
+    Exec sql Select team into :aname from emp_master where emp_id = :uid;
+
+    //clear
+    *in91 = *off;
+    write MEMPCNTR;
+    *in91 = *on;
+    rrn5 = 0;
+
+    Exec sql declare C4 cursor for Select emp_id, emp_name, team, desig from emp_master Where role = 'E' and team = :aname;
+    Exec sql open C4;
+    Exec sql fetch from C4 into :m.eid , :m.naam , :m.ecity , :pname;
+    Dow Sqlcode = 0;
+      RRN5 += 1;
+      MEDID = m.eid;
+      MEDNAME = m.naam;
+      MEDTEAM = m.ecity;
+      MEDDESIG = pname;
+      Write MEMPDTLS;
+      Exec sql fetch from C4 into :m.eid , :m.naam , :m.ecity , :pname;
+    Enddo;
+    Exec sql close c4;
+
+    //display
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    DMT = pname;
+    Write dltfooter;
+    Exfmt MEMPCNTR;
+    readc mempdtls;
+    Dow not %eof();
+      *in90 = *on;
+      Select;
+        When medopt = 5;
+          Exsr $viewempman;
+      Endsl;
+      Readc mempdtls;
+    Enddo;
+  Enddo;
+Endsr;
+
+// VIEW EMP MANAGER
+Begsr $viewempman;
+  Dow *in03 = *off;
+    *in39 = *on;
+    *in40 = *on;
+    *in41 = *on;
+    *in42 = *on;
+    *in43 = *on;
+    *in44 = *on;
+    *in45 = *on;
+    *in46 = *on;
+    *in47 = *on;
+    *in48 = *on;
+    *in49 = *on;
+    *in50 = *on;
+    emp_id = medid;
+    chain emp_id emp_master;
+    mvid = emp_id;
+    mvname = emp_name;
+    mvgen = gender;
+    mvcity = city;
+    mvdob3 = %int(%subst(%char(dob) : 1 : 4));
+    mvdob1 = %int(%subst(%char(dob) : 6 : 2));
+    mvdob2 = %int(%subst(%char(dob) : 9 : 2));
+    mvdoj3 = %int(%subst(%char(doj) : 1 : 4));
+    mvdoj1 = %int(%subst(%char(doj) : 6 : 2));
+    mvdoj2 = %int(%subst(%char(doj) : 9 : 2));
+    mvadd = address;
+    mvcntry = country;
+    mvpc = pin_code;
+    mvteam = team;
+    mvpid = %int(project_id);
+    mvdesig = desig;
+    mvmid = MANAGER_ID;
+    mvmob = CONTACT_NO;
+    mvamob = EMER_NO;
+    mvemlo = EMAIL_O;
+    mvemlp = EMAIL_P;
+    mvsts = STATUS;
+    mvrole = ROLE;
+
+    *in39 = *on;
+    *in40 = *on;
+    Exfmt man_emp;
+    select;
+      when *in12 = *on;
+        *in39 = *off;
+        *in40 = *off;
+        *in41 = *off;
+        *in42 = *off;
+        *in43 = *off;
+        *in44 = *off;
+        *in45 = *off;
+        *in46 = *off;
+        *in47 = *off;
+        *in48 = *off;
+        *in49 = *off;
+        *in50 = *off;
+        *in12 = *off;
+        leavesr;
+    Endsl;
+  Enddo;
+Endsr;
+
+//approve leaves
+Begsr $aplev;
+  Dow *in03 = *off;
+    //clear
+    *in92 = *off;
+    Write MLEVSTSC;
+    *in92 = *on;
+    rrn6 = 0;
+
+    Exec sql declare C5 cursor for Select l.emp_lid, l.from_date, l.to_date, l.total_day , l.status,e.emp_name from leaves l inner join emp_master e on e.emp_id = l.emp_lid where l.status = 'P' and e.role = 'E' and e.team = :mteam;
+    Exec sql open C5;
+    Exec sql fetch from C5 into :m.eid , :fdat , :tdat , :r1 , :stus , :aname;
+
+    Dow SQLCODE = 0;
+      RRN6 = RRN6 + 1;
+      MADID = m.eid;
+      MADFDATE = fdat;
+      MADTDATE = tdat;
+      MADTTLDAY = r1;
+      MADNAME = aname;
+      MASTS = stus;
+      write mlevsts;
+      Exec sql fetch from C5 into :m.eid , :fdat , :tdat , :r1 , :stus , :aname;
+    Enddo;
+    Exec sql close c5;
+
+    //display
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    APMTEM = pname;
+    muser = 'MANAGER';
+    Write dltfooter;
+    Exfmt MLEVSTSC;
+    If *in12 = *on;
+      leavesr;
+    Endif;
+    readc MLEVSTS;
+    Dow not %eof();
+      *in70 = *on;
+      Select;
+        When *in12 = *on;
+          leavesr;
+        When madopt = 1 and MASTS <> 'A' And MASTS <> 'C';
+          Exec sql update leaves set status = 'A' where FROM_DATE = :MADFDATE;
+        When madopt = 2 and (MASTS = 'A' OR MASTS = 'P');
+          Exec sql update leaves set status = 'D' where FROM_DATE = :MADFDATE;
+          Exec sql Select LEAVE_TYPE , TOTAL_DAY into :prole , :ttlcnt from leaves where from_date = :MADFDATE and emp_lid = :madid;
+          Exec sql update leavebal set CL = CASE :PROLE WHEN 'CL' THEN CL + :TTLCNT ELSE CL END , EL = CASE :PROLE WHEN 'EL' THEN EL + :TTLCNT ELSE EL END , COMP_LEAVE = CASE :PROLE WHEN 'CO' THEN COMP_LEAVE + :TTLCNT ELSE COMP_LEAVE END where emp_bid = :MADID ;
+        When madopt = 5;
+          Exsr $levdrp;
+      Endsl;
+      Readc MLEVSTS;
+    Enddo;
+    *in70 = *off;
+  Enddo;
+Endsr;
+
+// view leave description
+Begsr $levdrp;
+  Dow *in03 = *off;
+    Exec sql Select l.emp_lid, l.from_date, l.from_day ,l.to_date, l.to_day ,l.total_day , l.reason , l.status , l.leave_type, e.emp_name , (lb.cl + lb.el + lb.COMP_LEAVE) as total_leave into :mldid, :MLDFDATE, :MLDFDAY, :MLDTDATE, :MLDTDAY, :MLDTTLDAY, :MLDRSN, :MLDSTS, :MLDLTYP, :mldname, :MLDLBAL from leaves l inner join emp_master e on e.emp_id = l.emp_lid inner join leavebal lb on lb.emp_bid = l.emp_lid where l.from_date = :MADFDATE And l.emp_lid = :madid;
+
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    MLDTEAM = pname;
+    MUSER1 = 'MANAGER';
+    Exfmt MLEVDESC;
+
+    Select;
+      When *in12 = *on;
+        leave;
+      when *in05 = *on;
+        reset MLDSELECT;
+        reset MLDMSG;
+      When mldselect = 1 and MLDSTS <> 'A';
+        Exec sql update leaves set status = 'A' where emp_lid = :MLDID and from_date = :MLDFDATE ;
+      when mldselect = 2 and (MLDSTS = 'A' or MLDSTS = 'P');
+        Exec sql update leaves set status = 'D' where emp_lid = :MLDID and from_date = :MLDFDATE ;
+        Exec sql update leavebal set CL = CASE :MLDLTYP WHEN 'CL' THEN CL + :MLDTTLDAY ELSE CL END , EL = CASE :MLDLTYP WHEN 'EL' THEN EL + :MLDTTLDAY ELSE EL END , COMP_LEAVE = CASE :MLDLTYP WHEN 'CO' THEN COMP_LEAVE + :MLDTTLDAY ELSE COMP_LEAVE END where emp_bid = :MLDID;
+    Endsl;
+  Enddo;
+Endsr;
+
+//approve comp leaves
+Begsr $apcol;
+  Dow *in03 = *off;
+    //clear
+    *in93 = *off;
+    write MAPPROVEC;
+    *in93 = *on;
+    rrn7 = 0;
+
+    Exec sql declare C6 cursor for Select l.emp_cid, l.work_date, l.day_type, l.status,e.emp_name from compoff l inner join emp_master e on e.emp_id = l.emp_cid where l.status = 'P' and e.team = :mteam and e.role = 'E';
+    Exec sql open C6;
+    Exec sql fetch from C6 into :m.eid , :fdat , :tdat , :stus , :aname;
+
+    Dow SQLCODE = 0;
+      RRN7 += 1;
+      MADCID = m.eid;
+      MADCWDATE = fdat;
+      MADCDTYPE = tdat;
+      MADCSTS = stus;
+      MADCNAME = aname;
+      write MAPPROVE;
+      Exec sql fetch from C6 into :m.eid , :fdat , :tdat , :stus , :aname;
+    Enddo;
+    Exec sql close C6;
+
+    //display
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    COTEAM = pname;
+    Auser = 'MANAGER';
+    Write nfooter;
+    Exfmt MAPPROVEC;
+
+    If *in12 = *on;
+      leavesr;
+    Endif;
+    Readc MAPPROVE;
+    Dow not %eof();
+      *in71 = *on;
+      Select;
+        When MADCOPT = 1 and MADCSTS <> 'A';
+          Exec sql update compoff set status = 'A' where emp_cid = :MADCID and WORK_DATE = :MADCWDATE ;
+        When MADCOPT = 2 and (MADCSTS = 'A' OR MADCSTS = 'P');
+          Exec sql update compoff set status = 'D' where emp_cid = :MADCID and WORK_DATE = :MADCWDATE ;
+          Exec sql update leavebal set COMP_LEAVE = COMP_LEAVE + 1 where emp_bid = :MADCID;
+        When MADCOPT = 5;
+          Exsr $colevdrp;
+        When *in12 = *on;
+          leavesr;
+      Endsl;
+      Readc MAPPROVE;
+    Enddo;
+    *in71 = *off;
+  Enddo;
+Endsr;
+
+// view comp leave description
+Begsr $colevdrp;
+  Dow *in03 = *off;
+    Exec sql Select l.emp_cid, l.work_date, l.day_type ,l.reason, l.status, l.project_id, e.emp_name into :mcdid, :MCDWDATE, :MCDDTYP, :MCDRSN, :COSTS, :MCDPID, :mcdname from compoff l inner join emp_master e on e.emp_id = l.emp_cid where l.emp_cid = :madcid and l.work_date = :MADCWDATE;
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    MCDTEAM = pname;
+    Auser1 = 'MANAGER';
+    Exfmt MCOMPDES;
+
+    Select;
+      When *in12 = *on;
+        leavesr;
+      When *in05 = *on;
+        reset MCDSELECT;
+      When mcdselect = 1 and COSTS <> 'A';
+        Exec sql update compoff set status = 'A' where emp_cid = :MADCID AND work_date = :MCDWDATE;
+        Exec sql update leavebal set COMP_LEAVE = COMP_LEAVE - 1 where emp_bid = :MADCID;
+      When mcdselect = 2 and COSTS = 'A';
+        Exec sql update compoff set status = 'D' where emp_cid = :MADCID and work_date = :MCDWDATE;
+        Exec sql update leavebal set COMP_LEAVE = COMP_LEAVE + 1 where emp_bid = :MADCID;
+    Endsl;
+  Enddo;
+Endsr;
+
+// apply comp off
+Begsr $applyco;
+  Dow *in03 = *off;
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    MACTEAM = pname;
+    Exec sql select PROJECT_ID into :NID from emp_master where emp_id = :uid;
+    MACPID = NID;
+    Exfmt MACOMPOF;
+
+    Select;
+      When *in12 = *on;
+        reset MACOMPOF;
+        leavesr;
+      When *in05 = *on;
+        reset MACOMPOF;
+        Exec sql select team into :pname from emp_master where emp_id = :uid;
+        MACTEAM = pname;
+        Exec sql select PROJECT_ID into :PID from emp_master where emp_id = :uid;
+        MACPID = PID;
+        Exfmt MACOMPOF;
+      Other;
+        Exsr $checkforcomp;
+        Exsr $insertcompof;
+    Endsl;
+  Enddo;
+Endsr;
+
+Begsr $checkforcomp;
+  If acmon = 0 or acday = 0 or acyrs = 0;
+    MACMSG = 'date should not be blank';
+    Exsr $clearcompofind;
+    *in59 = *on;
+    leavesr;
+  Endif;
+
+  If (acmon = 1 and acday > 31) or
+     (acmon = 2 and %rem(acyrs : 4) = 0 and acday > 29) or
+     (acmon = 2 and %rem(acyrs : 4) <> 0 and acday > 28) or
+     (acmon = 3 and acday > 31) or
+     (acmon = 4 and acday > 30) or
+     (acmon = 5 and acday > 31) or
+     (acmon = 6 and acday > 30) or
+     (acmon = 7 and acday > 31) or
+     (acmon = 8 and acday > 31) or
+     (acmon = 9 and acday > 30) or
+     (acmon = 10 and acday > 31) or
+     (acmon = 11 and acday > 30) or
+     (acmon = 12 and acday > 31);
+    MACMSG = 'Invalid date ';
+    Exsr $clearcompofind;
+    *in59 = *on;
+    leavesr;
+  Endif;
+
+  Exsr $create_date_folder;
+
+  If date_comp = '' and (check_sat_sun_day <> 1 and check_sat_sun_day <> 7);
+    Exsr $clearcompofind;
+    *in59 = *on;
+    MACMSG = 'Comp. Off can not be apply on this day';
+    leavesr;
+  Endif;
+
+  If dob1 < date_three_year;
+    Exsr $clearcompofind;
+    *in59 = *on;
+    MACMSG = 'Comp. off date should be grater than 3 month';
+    leavesr;
+  Endif;
+
+  If dob1 > date_curnt_year;
+    Exsr $clearcompofind;
+    *in59 = *on;
+    MACMSG = 'Comp. off date should be lower than current date';
+    leavesr;
+  Endif;
+
+  Exec sql Select work_date into :dat1 from compoff where work_date = :dob1 and emp_cid = :uid;
+
+  If dob1 = dat1;
+    Exsr $clearcompofind;
+    *in59 = *on;
+    MACMSG = 'Alredy applied off on this day';
+    leavesr;
+  Endif;
+
+  If MACSDAY = 0;
+    Exsr $clearcompofind;
+    MACMSG = 'Day Should not be blank';
+    *in60 = *on;
+    leavesr;
+  Endif;
+
+  If MACRSN = *blank;
+    MACMSG = 'Reason Should not be blank';
+    Exsr $clearcompofind;
+    *in61 = *on;
+    leavesr;
+  Endif;
+  *In61 = *off;
+  Exsr $clearcompofind;
+Endsr;
+
+Begsr $clearcompofind;
+  *in59 = *off;
+  *in60 = *off;
+  *in61 = *off;
+Endsr;
+
+// date checK & creation
+Begsr $create_date_folder;
+  If %len(%trim(%Char(acmon))) = 1;
+    mnth = '0' + %trim(%Char(acmon)) ;
+  Else;
+    mnth = %Char(acmon);
+  Endif;
+
+  If %len(%trim(%Char(acday))) = 1;
+    dnth = '0' + %trim(%Char(acday)) ;
+  Else;
+    dnth = %Char(acday);
+  Endif;
+
+  dob1 = %char(ACYRS)+ '-' + mnth + '-' + dnth;
+
+  Exec sql Select DATE into :date_comp from holidays where DATE = :dob1;
+  Exec sql Select DAYOFWEEK(:dob1) into :check_sat_sun_day from SYSIBM.SYSDUMMY1;
+  Exec sql Select char((current date - 3 MONTHS),ISO) into :date_three_year FROM sysibm.sysdummy1;
+  Exec sql select char((current date),ISO) into :date_curnt_year FROM sysibm.sysdummy1;
+Endsr;
+
+// insert into comp off pf
+Begsr $insertcompof;
+  If *in59 = *off and *in60 = *off and *in61 = *off and *in62 = *off;
+    Exec sql update leavebal set comp_leave = comp_leave - 1 where emp_bid = :uid;
+    Exec sql Insert into COMPOFF (EMP_CID , WORK_DATE , DAY_TYPE , REASON , STATUS , PROJECT_ID) VALUES ( :UID , :DOB1 , 'FD' , :MACRSN , 'P' , :MACPID);
+
+    If sqlcode = 0;
+      MACMSG = 'Comp.off Applied Succesfuly';
+      Exfmt MACOMPOF;
+      Reset MACOMPOF;
+    Else;
+      MACMSG = 'something went wrong';
+    Endif;
+  Endif;
+Endsr;
+
+// apply leaves
+Begsr $applyleaves;
+  Dow *in03 = *off;
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    MALTEAM = pname;
+    Exec sql select cl , el , comp_leave into :MALCL , :MALEL , :MALCOL from leavebal where emp_bid = :uid;
+    Exfmt MALEAVES1;
+    reset apmsg;
+    Select;
+      When *in12 = *on;
+        leavesr;
+      When MALSELECT = 1 and MALCL = 0;
+        apmsg = 'Not enough leave balance';
+      When MALSELECT = 1 and MALCL > 0;
+        Exsr $applycl;
+      When MALSELECT = 2 and MALEL > 0;
+        Exsr $applycl;
+      When MALSELECT = 2 and MALCL = 0;
+        apmsg = 'Not enough leave balance';
+      When MALSELECT = 3 and MALCL = 0;
+        apmsg = 'Not enough leave balance';
+      When MALSELECT = 3 and MALCOL > 0;
+        Exsr $applyco;
+    Endsl;
+  enddo;
+Endsr;
+
+// apply casual leaves
+Begsr $applycl;
+  Dow *in03 = *off;
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    MAPLTEAM = pname;
+    Exfmt MALEAVES2;
+    Select;
+      When *in12 = *on;
+        reset MALEAVES2;
+        leavesr;
+      When *in05 = *on;
+        reset MALEAVES2;
+      When CF1 = 'MAPLFDAY' AND *in04 = *on;
+        Exsr $slfday;
+        Exsr $checkvalidleaves;
+      When CF1 = 'MAPLTDAY' AND *in04 = *on;
+        Exsr $sltday;
+        Exsr $checkvalidleaves;
+      Other;
+        Exsr $checkvalidleaves;
+        Exsr $insertleaves;
+    Endsl;
+  Enddo;
+Endsr;
+
+// check for valid apply
+Begsr $checkvalidleaves;
+  If almon = 0 or alday = 0 or alyrs = 0;
+    MAPLMSG = 'date should not be blank';
+    Exsr $clearclelind;
+    *in63 = *on;
+    leavesr;
+  Endif;
+
+  If (almon = 1 and alday > 31) or
+     (almon = 2 and %rem(alyrs : 4) = 0 and alday > 29) or
+     (almon = 2 and %rem(alyrs : 4) <> 0 and alday > 28) or
+     (almon = 3 and alday > 31) or
+     (almon = 4 and alday > 30) or
+     (almon = 5 and alday > 31) or
+     (almon = 6 and alday > 30) or
+     (almon = 7 and alday > 31) or
+     (almon = 8 and alday > 31) or
+     (almon = 9 and alday > 30) or
+     (almon = 10 and alday > 31) or
+     (almon = 11 and alday > 30) or
+     (almon = 12 and alday > 31);
+    MAPLMSG = 'Invalid date ';
+    Exsr $clearclelind;
+    *in63 = *on;
+    leavesr;
+  Endif;
+
+  Exsr $crtfdate;
+
+  If date_comp = '' AND (check_sat_sun_day = 1 OR check_sat_sun_day = 7);
+    Exsr $clearclelind;
+    *in63 = *on;
+    MAPLMSG = 'Leave can not be apply on this day';
+    leavesr;
+  Endif;
+
+  If dob1 < date_curnt_year;
+    Exsr $clearclelind;
+    *in63 = *on;
+    MAPlMSG = 'date should be grater than current date';
+    leavesr;
+  Endif;
+
+  //AUTO UPDATE TO_DATE CHECK............
+  Exec sql Select COUNT(1) INTO :RC1 from leaves where emp_lid = :uid and status in ('A','P') and (to_date = :dob1 or :dob1 between FROM_DATE AND TO_DATE );
+  If rc1 > 0;
+    Exsr $clearclelind;
+    *in63 = *on;
+    MAPLMSG = 'ALREADY APPLIED ON THIS TO DATE';
+    leavesr;
+  Endif;
+
+  If MAPLFDAY = *blank;
+    MAPLMSG = 'Day type should not be blank';
+    Exsr $clearclelind;
+    *in63 = *off;
+    *in64 = *on;
+    leavesr;
+  Endif;
+
+  If altmon = 0 or altday = 0 or altyrs = 0;
+    MAPLMSG = 'To date should not be blank';
+    Exsr $clearclelind;
+    *in65 = *on;
+    leavesr;
+  Endif;
+
+  If (altmon = 1 and altday > 31) or
+     (altmon = 2 and %rem(altyrs : 4) = 0 and altday > 29) or
+     (altmon = 2 and %rem(altyrs : 4) <> 0 and altday > 28) or
+     (altmon = 3 and altday > 31) or
+     (altmon = 4 and altday > 30) or
+     (altmon = 5 and altday > 31) or
+     (altmon = 6 and altday > 30) or
+     (altmon = 7 and altday > 31) or
+     (altmon = 8 and altday > 31) or
+     (altmon = 9 and altday > 30) or
+     (altmon = 10 and altday > 31) or
+     (altmon = 11 and altday > 30) or
+     (altmon = 12 and altday > 31);
+    MAPLMSG = 'Invalid To date ';
+    Exsr $clearclelind;
+    *in65 = *on;
+    leavesr;
+  Endif;
+
+  Exsr $crttodate;
+
+  If date_comp1 = '' AND (check_sat_sun_day1 = 1 OR check_sat_sun_day1 = 7);
+    Exsr $clearclelind;
+    *in65 = *on;
+    *in63 = *off;
+    MAPLMSG = 'Leave can not be apply on this to day';
+    leavesr;
+  Endif;
+
+  If dob1 > tod1;
+    Exsr $clearclelind;
+    *in65 = *on;
+    MAPlMSG = 'To date should be grater than from date';
+    leavesr;
+  Endif;
+
+  //AUTO UPDATE TO_DATE CHECK............
+  Exec sql Select COUNT(1) INTO :RC from leaves where emp_lid = :uid and status in ('A','P') and (to_date = :tod1 or :tod1 between FROM_DATE AND TO_DATE );
+  If rc > 0;
+    Exsr $clearclelind;
+    *in65 = *on;
+    MAPLMSG = 'ALREADY APPLIED ON THIS TO DATE';
+    leavesr;
+  Endif;
+
+  //AUTO UPDATE TO_DATE CHECK............
+  Exec sql Select COUNT(1) INTO :RC2 from leaves where emp_lid = :uid and status in ('A','P') and (FROM_DATE between :dob1 and :tod1);
+  If rc2 > 0;
+    Exsr $clearclelind;
+    *in65 = *on;
+    MAPLMSG = 'YOU HAVE PREVIOUSLY APPLIED ON THESE DATES';
+    leavesr;
+  Endif;
+
+  If MAPLTDAY = *blank;
+    Exsr $clearclelind;
+    *in66 = *on;
+    MAPLMSG = 'To Day type should not be blank';
+    leavesr;
+  Endif;
+
+  If dob1 = tod1 and maplfday <> mapltday;
+    Exsr $clearclelind;
+    *in66 = *on;
+    MAPLMSG = 'Not Valid day type';
+    leavesr;
+  Endif;
+
+  If %check('ABCDEFGHIJKLMNOPQRSTUVWXYZ':%trim(MAPLRSN)) <> 0;
+    Exsr $clearclelind;
+    *in67 = *on;
+    MAPLMSG = 'Only Alphabetic Characters Allowed in reason';
+    leavesr;
+  Endif;
+
+  Reset ttlcnt;
+  If dob1 = tod1;
+    ttlcnt = 1;
+  Elseif dob1 <> tod1;
+    ttlcnt = %DIFF (%date(tod1) : %date(dob1) : *DAYS) + 1;
+  Endif;
+
+  ndob = dob1;
+  Reset mycount1;
+  Dow dob1 <= tod1;
+    Exec sql Select DAYOFWEEK(:dob1) into :check_sat_sun_day from SYSIBM.SYSDUMMY1;
+    If (check_sat_sun_day = 1 or check_sat_sun_day = 7);
+      mycount1 = mycount1 + 1;
+    Endif;
+    dob1 = %char(%date(dob1) + %days(1));
+  Enddo;
+  ttlcnt = ttlcnt - mycount1;
+
+  Select;
+    When MAPLFDAY = 'FH' and MAPLTDAY = 'FH';
+      TTLCNT = TTLCNT - 0.5;
+    When MAPLFDAY = 'SH' and MAPLTDAY = 'SH';
+      TTLCNT = TTLCNT - 0.5;
+    When MAPLFDAY = 'SH' and MAPLTDAY = 'FH';
+      TTLCNT = TTLCNT - 1;
+    When MAPLFDAY = 'SH' and MAPLTDAY = 'FD';
+      TTLCNT = TTLCNT - 0.5;
+    When MAPLFDAY = 'FD' and MAPLTDAY = 'FH';
+      TTLCNT = TTLCNT - 0.5;
+    When MAPLFDAY = 'FD' and MAPLTDAY = 'SH';
+      TTLCNT = TTLCNT - 0.5;
+    When MAPLFDAY = 'FH' and MAPLTDAY = 'FD';
+      TTLCNT = TTLCNT - 0.5;
+  Endsl;
+
+  If malselect = 1 and ttlcnt > malcl;
+    MAPLMSG = 'Not enough CL balance';
+    *in63 = *on;
+    *in65 = *on;
+    leavesr;
+  Endif;
+
+  If malselect = 2 and ttlcnt > malel;
+    MAPLMSG = 'Not enough EL balance';
+    *in63 = *on;
+    *in65 = *on;
+    leavesr;
+  Endif;
+
+  If MAPLRSN = *blank;
+    MAPLMSG = 'Reason should not be blank';
+    Exsr $clearclelind;
+    *in67 = *on;
+    leavesr;
+  Endif;
+
+  Exsr $clearclelind;
+Endsr;
+
+Begsr $clearclelind;
+  *in63 = *off;
+  *in64 = *off;
+  *in65 = *off;
+  *in66 = *off;
+  *in67 = *off;
+Endsr;
+
+// create from date
+Begsr $crtfdate;
+  If %len(%trim(%Char(almon))) = 1;
+    mnth = '0' + %trim(%Char(almon)) ;
+  Else;
+    mnth = %Char(almon);
+  Endif;
+
+  If %len(%trim(%Char(alday))) = 1;
+    dnth = '0' + %trim(%Char(alday)) ;
+  Else;
+    dnth = %Char(alday);
+  Endif;
+
+  dob1 = %char(AlYRS)+ '-' + mnth + '-' + dnth;
+
+  Exec sql Select DATE into :date_comp from holidays where DATE = :dob1;
+  Exec sql Select DAYOFWEEK(:dob1) into :check_sat_sun_day from SYSIBM.SYSDUMMY1;
+  Exec sql Select char((current date ),ISO) into :date_curnt_year FROM sysibm.sysdummy1;
+Endsr;
+
+//select from day type
+Begsr $slfday;
+  If CF1 = 'MAPLFDAY' AND *in04 = *on;
+    *in04 = *off;
+    Exfmt DAY_TP;
+    Select;
+      When DAYTYP = 1;
+        MAPLFDAY = 'FH';
+      When DAYTYP = 2;
+        MAPLFDAY = 'FD';
+      When DAYTYP = 3;
+        MAPLFDAY = 'SH';
+    Endsl;
+  Endif;
+Endsr;
+
+// create to date
+Begsr $crttodate;
+  If %len(%trim(%Char(altmon))) = 1;
+    snth = '0' + %trim(%Char(altmon)) ;
+  Else;
+    snth = %Char(altmon);
+  Endif;
+
+  If %len(%trim(%Char(altday))) = 1;
+    tnth = '0' + %trim(%Char(altday)) ;
+  Else;
+    tnth = %Char(altday);
+  Endif;
+
+  tod1 = %char(AlTYRS)+ '-' + snth + '-' + tnth;
+
+  Exec sql Select DATE into :date_comp1 from holidays where DATE = :tod1;
+  Exec sql Select DAYOFWEEK(:tod1) into :check_sat_sun_day1 from SYSIBM.SYSDUMMY1;
+Endsr;
+
+//select to day type
+Begsr $sltday;
+  If CF1 = 'MAPLTDAY' AND *in04 = *on;
+    *in04 = *off;
+    Exfmt DAY_TP;
+    Select;
+      When DAYTYP = 1;
+        MAPLTDAY = 'FH';
+      When DAYTYP = 2;
+        MAPLTDAY = 'FD';
+      When DAYTYP = 3;
+        MAPLTDAY = 'SH';
+    Endsl;
+  Endif;
+Endsr;
+
+// insert leaves
+Begsr $insertleaves;
+  If *in63 = *off and *in64 = *off and *in65 = *off and *in66 = *off and *in67 = *off ;
+    Select;
+      When malselect = 1;
+        Exec sql update leavebal set CL = Cl - :ttlcnt where emp_bid = :uid;
+      When malselect = 2;
+        Exec sql update leavebal set EL = El - :ttlcnt where emp_bid = :uid;
+    Endsl;
+  Endif;
+
+  If *in63 = *off and *in64 = *off and *in65 = *off and *in66 = *off and *in67 = *off and malselect = 1;
+    Exec sql Insert into LEAVES (EMP_LID , FROM_DATE , FROM_DAY, TO_DATE , TO_DAY , TOTAL_DAY , REASON , STATUS , LEAVE_TYPE) VALUES ( :UID , :NDOB , :MAPLFDAY , :tod1 , :MAPLTDAY, :TTLCNT , :MAPLRSN , 'P' , 'CL' );
+    MAPLMSG = 'SUCCESSFULLY APPLIED';
+    Exfmt MALEAVES2;
+    Reset MALEAVES2;
+  Endif;
+
+  If *in63 = *off and *in64 = *off and *in65 = *off and *in66 = *off and *in67 = *off and malselect = 2;
+    Exec sql Insert into LEAVES (EMP_LID , FROM_DATE , FROM_DAY, TO_DATE , TO_DAY , TOTAL_DAY , REASON , STATUS , LEAVE_TYPE) VALUES ( :UID , :NDOB , :MAPLFDAY , :tod1 , :MAPLTDAY, :TTLCNT , :MAPLRSN , 'P' , 'EL' );
+    MAPLMSG = 'SUCCESSFULLY APPLIED';
+    Exfmt MALEAVES2;
+    Reset MALEAVES2;
+    Reset TTLCNT;
+  Endif;
+Endsr;
+
+//leave sts;
+Begsr $leavests;
+  Dow *in03 = *off;
+    If *in12 = *on;
+      leavesr;
+    Endif;
+    //clear
+    *in94 = *off;
+    Write MLSTSC;
+    *in94 = *on;
+    rrn8 = 0;
+
+    Exec sql declare C7 cursor for Select FROM_DATE , TO_DATE , TOTAL_DAY , STATUS , LEAVE_TYPE from leaves where emp_lid = :uid;
+    Exec sql open C7;
+    Exec sql fetch from C7 into :ndob , :dat1 , :tc , :psts , :prole ;
+    Dow SQLCODE = 0;
+      RRN8 += 1;
+      MLSFDATE = ndob;
+      MLSTDATE = dat1;
+      MLSTTLDAY = TC;
+      MLSSTS = psts;
+      MLSTYP = prole;
+      write MLSTS;
+      Exec sql fetch from C7 into :ndob , :dat1 , :tc , :psts , :prole ;
+    Enddo;
+    Exec sql close c7;
+
+    //display
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    MLSTEAM = pname;
+    Write nfooter;
+    Exfmt MLSTSC;
+    readc MLSTS;
+    Dow not %eof();
+      *in68 = *on;
+      Select;
+        When MLSOPT = 1 and MLSSTS = 'P';
+          Exsr $cancellev;
+        When *in12 = *on;
+          leavesr;
+        When *in05 = *on;
+          reset MLSOPT;
+      Endsl;
+      readc MLSTS;
+    Enddo;
+  Enddo;
+Endsr;
+
+// cancel apply leaves
+Begsr $cancellev;
+  Exec sql update leaves set STATUS = 'C' Where emp_lid = :uid and FROM_DATE = :MLSFDATE;
+  Select;
+    When MLSTYP = 'CL';
+      Exec sql update leavebal set Cl = Cl + :MLSTTLDAY Where emp_bid = :uid ;
+    When MLSTYP = 'EL';
+      Exec sql update leavebal set El = El + :MLSTTLDAY Where emp_bid = :uid ;
+  Endsl;
+Endsr;
+
+// comp leave sts;
+Begsr $coleavests;
+  Dow *in03 = *off;
+    If *in12 = *on;
+      leavesr;
+    Endif;
+    //clear
+    *in95 = *off;
+    Write MCSTSC;
+    *in95 = *on;
+    rrn9 = 0;
+
+    Exec sql declare C8 cursor for Select WORK_DATE , REASON , STATUS from COMPOFF where emp_cid = :uid;
+    Exec sql open C8;
+    Exec sql fetch from C8 into :dat1 , :pcity , :psts ;
+    Dow SQLCODE = 0;
+      RRN9 += 1;
+      MCSDATE = dat1;
+      MCSRSN = pcity;
+      MCSSTS = psts;
+      write MCSTS;
+      Exec sql fetch from C8 into :dat1 , :pcity , :psts ;
+    Enddo;
+    Exec sql close c8;
+
+    //display
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    MCSTEAM = pname;
+    Write nfooter;
+    Exfmt MCSTSC;
+    readc MCSTS;
+    Dow not %eof();
+      *in71 = *on;
+      Select;
+        When MCSOPT = 1 and MCSSTS = 'P';
+          Exsr $cancelcolev;
+        When *in12 = *on;
+          leavesr;
+        When *in05 = *on;
+          reset MCSOPT;
+      Endsl;
+      readc MCSTS;
+    Enddo;
+  Enddo;
+Endsr;
+
+// cancel apply comp off leaves
+Begsr $cancelcolev;
+  Exec sql update compoff set STATUS = 'C' Where WORK_DATE = :MCSDATE;
+  Exec sql update leavebal set comp_leave = comp_leave + 1 where emp_bid = :uid;
+Endsr;
+
+// VIEW HOLIDAY MANAGER
+Begsr $manvwhld;
+  Dow *in03 = *off;
+    If *in12 = *on;
+      leavesr;
+    Endif;
+    //Clear
+    *in96 = *off;
+    write MVHLDYCNT;
+    *in96 = *on;
+    rrn10 = 0;
+
+    //load
+    Exec sql declare C9 cursor for Select date , day , remarks from holidays;
+    Exec sql open C9;
+    Exec sql fetch from C9 into :dat1 , :pname , :pcity ;
+    Dow SQLCODE = 0;
+      rrn10 += 1;
+      manvhld = dat1;
+      manvhday = pname;
+      mvhremark = pcity;
+      write MVHLDY;
+      exec sql fetch from C9 into :dat1 , :pname , :pcity ;
+    Enddo;
+    Exec sql close c9;
+
+    //display
+    Write nfooter;
+    Exfmt MVHLDYCNT;
+  Enddo;
+Endsr;
+
+// change password
+Begsr $chngpass;
+  Dow *in03 = *off;
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    MCPTEAM = pname;
+    MCPUSER = uid;
+    Exfmt MCPASS;
+    Exec sql select password into :ppass from login where emp_lid = :uid;
+
+    Select;
+      When *in12 = *on;
+        leavesr;
+      When MCPCPASS = *blank;
+        Exsr $clrind;
+        *in72 = *on;
+        MCPMSG = 'Current Password should not be blank';
+      When MCPCPASS <> ppass;
+        Exsr $clrind;
+        *in72 = *on;
+        MCPMSG = 'Current Password is incorrect';
+      When MCPNPASS = *blank;
+        Exsr $clrind;
+        *in73 = *on;
+        MCPMSG = 'New Password should not be blank';
+      When %len(%trim(MCPNPASS)) < 8;
+        Exsr $clrind;
+        *in73 = *on;
+        MCPMSG = 'Password should be more than 8 char.';
+      When MCPNPASS = ppass;
+        Exsr $clrind;
+        *in73 = *on;
+        MCPMSG = 'Current password and new password not be same';
+      When MCPNPASSV = *blank;
+        Exsr $clrind;
+        *in74 = *on;
+        MCPMSG = 'New Password should not be blank';
+      When MCPNPASSV <> MCPNPASS;
+        Exsr $clrind;
+        *in74 = *on;
+        MCPMSG = 'New password and Verify password not match';
+      Other;
+        Exsr $clrind;
+        Exsr $insertpass;
+    Endsl;
+  Enddo;
+Endsr;
+
+//clear ind for password
+Begsr $clrind;
+  *in72 = *off;
+  *in73 = *off;
+  *in74 = *off;
+Endsr;
+
+// update password for manager
+Begsr $insertpass;
+  Exec sql update login set password = :MCPNPASSV where emp_lid = :uid;
+  MCPMSG = 'Succefully Updated';
+  Exfmt MCPASS;
+  Reset MCPASS;
+Endsr;
+
+// EMPLOYEE SCREEN
+Begsr $employee;
+  Exsr $autoleavesupdt;
+  Dow *in03 = *off;
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    EDTEAM = pname;
+    Exfmt EMPDSBRD;
+    reset edmsg;
+    Select;
+      When *in12 = *on;
+        reset uid;
+        reset upass;
+        leavesr;
+      When *in05 = *on;
+        reset edmsg;
+        reset edselect;
+      When EDSELECT = 1;
+        Exsr $checkleavebal;
+      When EDSELECT = 2;
+        Exsr $applyemplev;
+      When EDSELECT = 3;
+        Exsr $checkapldataemp;
+      When EDSELECT = 4;
+        Exsr $checkapldataempco;
+      When EDSELECT = 5;
+        Exsr $checkholidaydataemp;
+      When EDSELECT = 6;
+        Exsr $chngpassemp;
+      When EDSELECT = 7;
+        reset uid;
+        reset upass;
+        leavesr;
+    Endsl;
+  Enddo;
+Endsr;
+
+//check for leave balance
+Begsr $checkleavebal;
+  Exec sql Select COMP_LEAVE into :cnt2 from leavebal where emp_bid = :uid;
+  If cnt2 = 0;
+    edmsg = 'Not enough balance to apply';
+    reset cnt2;
+    leavesr;
+  Else;
+    Exsr $empapco;
+  Endif;
+Endsr;
+
+////check for apply data in leaves pf
+Begsr $checkapldataemp;
+  Exec sql Select count(*) into :cnt1 from leaves where emp_lid = :uid;
+  If cnt1 = 0;
+    edmsg = 'There is no applied leaves';
+    reset cnt1;
+    leavesr;
+  Else;
+    Exsr $leavestsemp;
+  Endif;
+Endsr;
+
+////check for apply data in leaves pf
+Begsr $checkapldataempco;
+  Exec sql Select count(*) into :cnt1 from leaves where emp_lid = :uid;
+  if cnt1 = 0;
+    edmsg = 'There is no applied compoff';
+    reset cnt1;
+    leavesr;
+  Else;
+    Exsr $coleavestsemp;
+  Endif;
+Endsr;
+
+//check data in holidays pf
+Begsr $checkholidaydataemp;
+  Exec sql Select count(*) into :cnt1 from holidays;
+  If cnt1 = 0;
+    edmsg = 'No Holidays to Show';
+    reset cnt1;
+    leavesr;
+  Else;
+    Exsr $evwhld;
+  Endif;
+Endsr;
+
+// apply comp off employee
+Begsr $empapco;
+  Dow *in03 = *off;
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    EACTEAM = pname;
+    Exec sql select PROJECT_ID into :NID from emp_master where emp_id = :uid;
+    EACPID = NID;
+    Exfmt EACOMPOF;
+
+    Select;
+      When *in12 = *on;
+        leavesr;
+      When *in05 = *on;
+        reset EACOMPOF;
+        Exec sql select team into :pname from emp_master where emp_id = :uid;
+        EACTEAM = pname;
+        Exec sql select PROJECT_ID into :EACPID from emp_master where emp_id = :uid;
+      Other;
+        Exsr $checkforempcomp;
+        Exsr $insertempcompof;
+    Endsl;
+  Enddo;
+Endsr;
+
+Begsr $checkforempcomp;
+  if ecmon = 0 or ecday = 0 or ecyrs = 0;
+    EACMSG = 'date should not be blank';
+    Exsr $clrempclel;
+    *in75 = *on;
+    leavesr;
+  Endif;
+
+  If (ecmon = 1 and ecday > 31) or
+     (ecmon = 2 and %rem(ecyrs : 4) = 0 and ecday > 29) or
+     (ecmon = 2 and %rem(ecyrs : 4) <> 0 and ecday > 28) or
+     (ecmon = 3 and ecday > 31) or
+     (ecmon = 4 and ecday > 30) or
+     (ecmon = 5 and ecday > 31) or
+     (ecmon = 6 and ecday > 30) or
+     (ecmon = 7 and ecday > 31) or
+     (ecmon = 8 and ecday > 31) or
+     (ecmon = 9 and ecday > 30) or
+     (ecmon = 10 and ecday > 31) or
+     (ecmon = 11 and ecday > 30) or
+     (ecmon = 12 and ecday > 31);
+    EACMSG = 'Invalid date ';
+    Exsr $clrempclel;
+    *in75 = *on;
+    leavesr;
+  Endif;
+
+  Exsr $create_date_folder_emp;
+
+  If date_comp = '' and (check_sat_sun_day <> 1 and check_sat_sun_day <> 7);
+    Exsr $clrempclel;
+    *in75 = *on;
+    EACMSG = 'Comp. Off can not be apply on this day';
+    leavesr;
+  Endif;
+
+  If dob1 < date_three_year;
+    Exsr $clrempclel;
+    *in75 = *on;
+    EACMSG = 'Comp. off date should be grater than 3 month';
+    leavesr;
+  Endif;
+
+  If dob1 > date_curnt_year;
+    Exsr $clrempclel;
+    *in75 = *on;
+    EACMSG = 'Comp. off date should be lower than current date';
+    leavesr;
+  Endif;
+
+  Exec sql Select work_date into :dat1 from compoff where work_date = :dob1 and emp_cid = :uid;
+
+  If dob1 = dat1;
+    Exsr $clrempclel;
+    *in75 = *on;
+    EACMSG = 'Alredy applied off on this day';
+    endif;
+
+  If EACSDAY = 0;
+    EACMSG = 'Day Should not be blank';
+    Exsr $clrempclel;
+    *in76 = *on;
+    leavesr;
+  Endif;
+
+  If EACRSN = *blank;
+    EACMSG = 'Reason Should not be blank';
+    Exsr $clrempclel;
+    *in77 = *on;
+    leavesr;
+  Endif;
+
+  Exsr $clrempclel;
+Endsr;
+
+Begsr $clrempclel;
+  *IN77 = *OFF;
+  *IN76 = *OFF;
+  *IN75 = *OFF;
+Endsr;
+
+// date checK & creation
+Begsr $create_date_folder_emp;
+  If %len(%trim(%Char(ecmon))) = 1;
+    mnth = '0' + %trim(%Char(ecmon)) ;
+  Else;
+    mnth = %Char(ecmon);
+  Endif;
+
+  If %len(%trim(%Char(ecday))) = 1;
+    dnth = '0' + %trim(%Char(ecday)) ;
+  Else;
+    dnth = %Char(ecday);
+  Endif;
+
+  dob1 = %char(ECYRS)+ '-' + mnth + '-' + dnth;
+
+  Exec sql Select DATE into :date_comp from holidays where DATE = :dob1;
+  Exec sql Select DAYOFWEEK(:dob1) into :check_sat_sun_day from SYSIBM.SYSDUMMY1;
+  Exec sql select char((current date - 3 MONTHS),ISO) into :date_three_year FROM sysibm.sysdummy1;
+  Exec sql select char((current date),ISO) into :date_curnt_year FROM sysibm.sysdummy1;
+Endsr;
+
+// insert into comp off pf
+Begsr $insertempcompof;
+  If *in75 = *off and *in76 = *off and *in77 = *off;
+    Exec sql update leavebal set comp_leave = comp_leave - 1 where emp_bid = :uid;
+    Exec sql Insert into COMPOFF (EMP_CID , WORK_DATE , DAY_TYPE , REASON , STATUS , PROJECT_ID ) VALUES ( :UID , :DOB1 , 'FD' , :EACRSN , 'P' , :EACPID);
+
+    If sqlcode = 0;
+      EACMSG = 'Comp.off Applied Succesfuly';
+      Exfmt EACOMPOF;
+      Reset EACOMPOF;
+    Else;
+      EACMSG = 'something went wrong';
+    Endif;
+  ENDIF;
+Endsr;
+
+// apply leaves employee
+Begsr $applyemplev;
+  Dow *in03 = *off;
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    EALTEAM = pname;
+    Exec sql select cl , el , comp_leave into :EALCL , :EALEL , :EALCOL from leavebal where emp_bid = :uid;
+    Exfmt EALEAVES1;
+    reset epmsg;
+    Select;
+      When *in12 = *on;
+        leavesr;
+      When EALSELECT = 1 and EALCL = 0;
+        Epmsg = 'Not enough leave balance';
+      When EALSELECT = 1 and EALCL > 0;
+        Exsr $applyclemp;
+      When EALSELECT = 2 and EALCL = 0;
+        Epmsg = 'Not enough leave balance';
+      When EALSELECT = 2 and EALEL > 0;
+        Exsr $applyclemp;
+      When EALSELECT = 3 and EALCL = 0;
+        Epmsg = 'Not enough leave balance';
+      When EALSELECT = 3 and EALCOL > 0;
+        Exsr $empapco;
+    Endsl;
+  enddo;
+Endsr;
+
+// apply casual leaves
+Begsr $applyclemp;
+  Dow *in03 = *off;
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    EAPLTEAM = pname;
+    Exfmt EALEAVES2;
+    Select;
+      When *in12 = *on;
+        leavesr;
+      When *in05 = *on;
+        reset EALEAVES2;
+      When CF2 = 'EAPLFDAY' AND *in04 = *on;
+        Exsr $slfdayemp;
+        Exsr $checkvalidleavesemp;
+      When CF2 = 'EAPLTDAY' AND *in04 = *on;
+        Exsr $sltdayemp;
+        Exsr $checkvalidleavesemp;
+      Other;
+        Exsr $checkvalidleavesemp;
+        Exsr $insertleavesemp;
+    Endsl;
+  Enddo;
+Endsr;
+
+// check for valid apply
+Begsr $checkvalidleavesemp;
+  If elmon = 0 or elday = 0 or elyrs = 0;
+    EAPLMSG = 'date should not be blank';
+    Exsr $clearclelindemp;
+    *in78 = *on;
+    leavesr;
+  Endif;
+
+  If (elmon = 1 and elday > 31) or
+     (elmon = 2 and %rem(elyrs : 4) = 0 and elday > 29) or
+     (elmon = 2 and %rem(elyrs : 4) <> 0 and elday > 28) or
+     (elmon = 3 and elday > 31) or
+     (elmon = 4 and elday > 30) or
+     (elmon = 5 and elday > 31) or
+     (elmon = 6 and elday > 30) or
+     (elmon = 7 and elday > 31) or
+     (elmon = 8 and elday > 31) or
+     (elmon = 9 and elday > 30) or
+     (elmon = 10 and elday > 31) or
+     (elmon = 11 and elday > 30) or
+     (elmon = 12 and elday > 31);
+    EAPLMSG = 'Invalid date ';
+    Exsr $clearclelindemp;
+    *in78 = *on;
+    leavesr;
+  Endif;
+
+  Exsr $crtfdateemp;
+
+  If date_comp = '' AND (check_sat_sun_day = 1 OR check_sat_sun_day = 7);
+    Exsr $clearclelindemp;
+    *in78 = *on;
+    EAPLMSG = 'Leave can not be apply on this day';
+    leavesr;
+  Endif;
+
+  //AUTO UPDATE TO_DATE CHECK............
+  Exec sql Select COUNT(1) INTO :RC1 from leaves where emp_lid = :uid and status in ('A','P') and (to_date = :dob1 or :dob1 between FROM_DATE AND TO_DATE );
+  If rc1 > 0;
+    Exsr $clearclelindemp;
+    *in78 = *on;
+    EAPLMSG = 'ALREADY APPLIED ON THIS TO DATE';
+    leavesr;
+  Endif;
+
+  If dob1 < date_curnt_year;
+    Exsr $clearclelindemp;
+    *in78 = *on;
+    EAPlMSG = 'date should be grater than current date';
+    leavesr;
+  Endif;
+
+  If EAPLFDAY = *blank;
+    EAPLMSG = 'Day type should not be blank';
+    Exsr $clearclelindemp;
+    *in79 = *on;
+    leavesr;
+  Endif;
+
+  If eltmon = 0 or eltday = 0 or eltyrs = 0;
+    EAPLMSG = 'To date should not be blank';
+    Exsr $clearclelindemp;
+    *in80 = *on;
+    leavesr;
+  Endif;
+
+  If (eltmon = 1 and eltday > 31) or
+     (eltmon = 2 and %rem(eltyrs : 4) = 0 and eltday > 29) or
+     (eltmon = 2 and %rem(eltyrs : 4) <> 0 and eltday > 28) or
+     (eltmon = 3 and eltday > 31) or
+     (eltmon = 4 and eltday > 30) or
+     (eltmon = 5 and eltday > 31) or
+     (eltmon = 6 and eltday > 30) or
+     (eltmon = 7 and eltday > 31) or
+     (eltmon = 8 and eltday > 31) or
+     (eltmon = 9 and eltday > 30) or
+     (eltmon = 10 and eltday > 31) or
+     (eltmon = 11 and eltday > 30) or
+     (eltmon = 12 and eltday > 31);
+    EAPLMSG = 'Invalid To date ';
+    Exsr $clearclelindemp;
+    *in80 = *on;
+    leavesr;
+  Endif;
+
+  Exsr $crttodateemp;
+
+  If date_comp1 = '' AND (check_sat_sun_day1 = 1 OR check_sat_sun_day1 = 7);
+    Exsr $clearclelindemp;
+    *in80 = *on;
+    EAPLMSG = 'Leave can not be apply on this to day';
+    leavesr;
+  Endif;
+
+  If dob1 > tod1;
+    Exsr $clearclelindemp;
+    *in80 = *on;
+    EAPlMSG = 'To date should be grater than from date';
+    leavesr;
+  Endif;
+
+  //AUTO UPDATE TO_DATE CHECK............
+  Exec sql select COUNT(1) INTO :RC from leaves where emp_lid = :uid and status in ('A','P') and (to_date = :tod1 or :tod1 between FROM_DATE AND TO_DATE );
+  If rc > 0;
+    Exsr $clearclelindemp;
+    *in80 = *on;
+    EAPLMSG = 'ALREADY APPLIED ON THIS TO DATE';
+    leavesr;
+  Endif;
+
+  //AUTO UPDATE TO_DATE CHECK............
+  Exec sql Select COUNT(1) INTO :RC2 from leaves where emp_lid = :uid and status in ('A','P') and (FROM_DATE between :dob1 and :tod1);
+  If rc2 > 0;
+    Exsr $clearclelindemp;
+    *in80 = *on;
+    EAPLMSG = 'YOU HAVE PREVIOUSLY APPLIED ON THESE DATES';
+    leavesr;
+  Endif;
+
+  difdob = %char(%date(dob1) - %days(1));
+  ttlcnt = %DIFF (%date(tod1) : %date(difdob) : *DAYS);
+  ndob = dob1;
+  Reset mycount1;
+  Dow dob1 <= tod1;
+    Exec sql Select DAYOFWEEK(:dob1) into :check_sat_sun_day from SYSIBM.SYSDUMMY1;
+    If (check_sat_sun_day = 1 or check_sat_sun_day = 7);
+      mycount1 = mycount1 + 1;
+    Endif;
+    dob1 = %char(%date(dob1) + %days(1));
+  Enddo;
+  ttlcnt = ttlcnt - mycount1;
+
+  If EAPLTDAY = *blank;
+    EAPLMSG = 'To Day type should not be blank';
+    Exsr $clearclelindemp;
+    *in81 = *on;
+    leavesr;
+  Endif;
+
+  Select;
+    When EAPLFDAY = 'FH' and EAPLTDAY = 'FH';
+      TTLCNT = TTLCNT - 0.5;
+    When EAPLFDAY = 'SH' and EAPLTDAY = 'SH';
+      TTLCNT = TTLCNT - 0.5;
+    When EAPLFDAY = 'SH' and EAPLTDAY = 'FH';
+      TTLCNT = TTLCNT - 1;
+    When EAPLFDAY = 'SH' and EAPLTDAY = 'FD';
+      TTLCNT = TTLCNT - 0.5;
+    When EAPLFDAY = 'FD' and EAPLTDAY = 'FH';
+      TTLCNT = TTLCNT - 0.5;
+    When EAPLFDAY = 'FD' and EAPLTDAY = 'SH';
+      TTLCNT = TTLCNT - 0.5;
+    When EAPLFDAY = 'FH' and EAPLTDAY = 'FD';
+      TTLCNT = TTLCNT - 0.5;
+  Endsl;
+
+  If ealselect = 1 and ttlcnt > ealcl;
+    EAPLMSG = 'Not enough CL balance';
+    Exsr $clearclelindemp;
+    *in78 = *on;
+    *in80 = *on;
+    leavesr;
+  Endif;
+
+  If ealselect = 2 and ttlcnt > ealel;
+    EAPLMSG = 'Not enough EL balance';
+    Exsr $clearclelindemp;
+    *in78 = *on;
+    *in80 = *on;
+    leavesr;
+  Endif;
+
+  If dob1 = tod1 and eaplfday <> eapltday;
+    Exsr $clearclelindemp;
+    *in81 = *on;
+    EAPLMSG = 'Not Valid day type';
+    leavesr;
+  Endif;
+
+  If EAPLRSN = *blank;
+    EAPLMSG = 'Reason should not be blank';
+    Exsr $clearclelindemp;
+    *in82 = *on;
+    leavesr;
+  Endif;
+
+  If %check('ABCDEFGHIJKLMNOPQRSTUVWXYZ':%trim(MAPLRSN)) <> 0;
+    Exsr $clearclelindemp;
+    *in82 = *on;
+    EAPLMSG = 'Only Alphabetic Characters Allowed in reason';
+    leavesr;
+  Endif;
+  Exsr $clearclelindemp;
+Endsr;
+
+Begsr $clearclelindemp;
+  *in78 = *off;
+  *in79 = *off;
+  *in80 = *off;
+  *in81 = *off;
+  *in82 = *off;
+Endsr;
+
+// create from date
+Begsr $crtfdateemp;
+  If %len(%trim(%Char(elmon))) = 1;
+    mnth = '0' + %trim(%Char(elmon)) ;
+  Else;
+    mnth = %Char(elmon);
+  Endif;
+
+  If %len(%trim(%Char(elday))) = 1;
+    dnth = '0' + %trim(%Char(elday)) ;
+  Else;
+    dnth = %Char(elday);
+  Endif;
+
+  dob1 = %char(elYRS)+ '-' + mnth + '-' + dnth;
+
+  Exec sql Select DATE into :date_comp from holidays where DATE = :dob1;
+  Exec sql select DAYOFWEEK(:dob1) into :check_sat_sun_day from SYSIBM.SYSDUMMY1;
+  Exec sql select char((current date ),ISO) into :date_curnt_year FROM sysibm.sysdummy1;
+Endsr;
+
+// create to date
+Begsr $crttodateemp;
+  If %len(%trim(%Char(eltmon))) = 1;
+    snth = '0' + %trim(%Char(eltmon)) ;
+  Else;
+    snth = %Char(eltmon);
+  Endif;
+
+  If %len(%trim(%Char(eltday))) = 1;
+    tnth = '0' + %trim(%Char(eltday)) ;
+  Else;
+    tnth = %Char(eltday);
+  Endif;
+
+  tod1 = %char(ElTYRS)+ '-' + snth + '-' + tnth;
+
+  Exec sql Select DATE into :date_comp1 from holidays where DATE = :tod1;
+  Exec sql Select DAYOFWEEK(:tod1) into :check_sat_sun_day1 from SYSIBM.SYSDUMMY1;
+Endsr;
+
+//select to day type
+Begsr $slfdayemp;
+  If CF2 = 'EAPLFDAY' AND *in04 = *on;
+    *in04 = *off;
+    Exfmt DAY_TP;
+    Select;
+      When DAYTYP = 1;
+        EAPLFDAY = 'FH';
+      When DAYTYP = 2;
+        EAPLFDAY = 'FD';
+      When DAYTYP = 3;
+        EAPLFDAY = 'SH';
+    Endsl;
+  Endif;
+Endsr;
+
+//select to day type
+Begsr $sltdayemp;
+  If CF2 = 'EAPLTDAY' AND *in04 = *on;
+    *in04 = *off;
+    Exfmt DAY_TP;
+    Select;
+      When DAYTYP = 1;
+        EAPLTDAY = 'FH';
+      When DAYTYP = 2;
+        EAPLTDAY = 'FD';
+      When DAYTYP = 3;
+        EAPLTDAY = 'SH';
+    Endsl;
+  Endif;
+Endsr;
+
+// insert leaves
+Begsr $insertleavesemp;
+  If *in78 = *off and *in79 = *off and *in80 = *off and *in81 = *off and *in82 = *off ;
+    Select;
+      When ealselect = 1;
+        Exec sql update leavebal set CL = Cl - :ttlcnt where emp_bid = :uid;
+      When ealselect = 2;
+        Exec sql update leavebal set EL = El - :ttlcnt where emp_bid = :uid;
+    Endsl;
+  Endif;
+
+  If *in78 = *off and *in79 = *off and *in80 = *off and *in81 = *off and *in82 = *off and ealselect = 1;
+    Exec sql Insert into LEAVES (EMP_LID , FROM_DATE , FROM_DAY, TO_DATE , TO_DAY , TOTAL_DAY , REASON , STATUS , LEAVE_TYPE) VALUES ( :UID , :NDOB , :EAPLFDAY , :tod1 , :EAPLTDAY, :TTLCNT , :EAPLRSN , 'P' , 'CL' );
+    EAPLMSG = 'SUCCESSFULLY APPLIED';
+    Exfmt EALEAVES2;
+    Reset EALEAVES2;
+    Reset ttlcnt;
+  Endif;
+
+  If *in78 = *off and *in79 = *off and *in80 = *off and *in81 = *off and *in82 = *off and ealselect = 2;
+    Exec sql Insert into LEAVES (EMP_LID , FROM_DATE , FROM_DAY, TO_DATE , TO_DAY , TOTAL_DAY , REASON , STATUS , LEAVE_TYPE) VALUES ( :UID , :NDOB , :EAPLFDAY , :tod1 , :EAPLTDAY, :TTLCNT , :MAPLRSN , 'P' , 'EL' );
+    EAPLMSG = 'SUCCESSFULLY APPLIED';
+    Exfmt EALEAVES2;
+    Reset EALEAVES2;
+    Reset ttlcnt;
+  Endif;
+Endsr;
+
+//leave sts EMPLOYEE
+Begsr $leavestsemp;
+  Dow *in03 = *off;
+    If *in12 = *on;
+      leavesr;
+    Endif;
+    //clear
+    *in97 = *off;
+    Write ELSTSC;
+    *in97 = *on;
+    rrn11 = 0;
+
+    Exec sql declare C10 cursor for Select FROM_DATE , TO_DATE , TOTAL_DAY , STATUS , LEAVE_TYPE from leaves where emp_lid = :uid;
+    Exec sql open C10;
+    Exec sql fetch from C10 into :ndob , :dat1 , :tc , :psts , :prole ;
+
+    Dow SQLCODE = 0;
+      RRN11 += 1;
+      ELSFDATE = ndob;
+      ELSTDATE = dat1;
+      ELSTTLDAY = TC;
+      ELSSTS = psts;
+      ELSTYP = prole;
+      write ELSTS;
+      Exec sql fetch from C10 into :ndob , :dat1 , :tc , :psts , :prole ;
+    Enddo;
+    Exec sql close c10;
+
+    //display
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    ELSTEAM = pname;
+    Write nfooter;
+    Exfmt ELSTSC;
+    readc ELSTS;
+    Dow not %eof();
+      *in83 = *on;
+      Select;
+        When ELSOPT = 1 and ELSSTS = 'P';
+          Exsr $cancellevemp;
+        When *in12 = *on;
+          leavesr;
+        When *in05 = *on;
+          reset ELSOPT;
+      Endsl;
+      readc ELSTS;
+    Enddo;
+    *in83 = *off;
+  Enddo;
+Endsr;
+
+// cancel apply leaves emp
+Begsr $cancellevemp;
+  Exec sql update leaves set STATUS = 'C' Where emp_lid = :uid and FROM_DATE = :ELSFDATE;
+  Select;
+    When ELSTYP = 'CL';
+      Exec sql update leavebal set Cl = Cl + :ELSTTLDAY Where emp_bid = :uid ;
+    When ELSTYP = 'EL';
+      Exec sql update leavebal set El = El + :ELSTTLDAY Where emp_bid = :uid ;
+  Endsl;
+Endsr;
+
+// comp leave sts emp
+Begsr $coleavestsemp;
+  Dow *in03 = *off;
+    If *in12 = *on;
+      leavesr;
+    Endif;
+    //clear
+    *in98 = *off;
+    Write ECSTSC;
+    *in98 = *on;
+    rrn12 = 0;
+
+    Exec sql declare C12 cursor for Select WORK_DATE , REASON , STATUS from COMPOFF where emp_cid = :uid;
+    Exec sql open C12;
+    Exec sql fetch from C12 into :dat1 , :pcity , :psts ;
+
+    Dow SQLCODE = 0;
+      RRN12 += 1;
+      ECSDATE = dat1;
+      ECSRSN = pcity;
+      ECSSTS = psts;
+      write ECSTS;
+      Exec sql fetch from C12 into :dat1 , :pcity , :psts ;
+    Enddo;
+    Exec sql close c12;
+
+    //display
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    ECSTEAM = pname;
+    Write nfooter;
+    Exfmt ECSTSC;
+    readc ECSTS;
+    Dow not %eof();
+      *in84 = *on;
+      Select;
+        When ECSOPT = 1 and ECSSTS = 'P';
+          exsr $cancelcolevemp;
+        When *in12 = *on;
+          leavesr;
+        When *in05 = *on;
+          reset ECSOPT;
+      Endsl;
+      readc ECSTS;
+    Enddo;
+    *in84 = *off;
+  Enddo;
+Endsr;
+
+// cancel apply comp off leaves emp
+Begsr $cancelcolevemp;
+  Exec sql update compoff set STATUS = 'C' Where WORK_DATE = :ECSDATE;
+  Exec sql update leavebal set comp_leave = comp_leave + 1 where emp_bid = :uid;
+Endsr;
+
+// VIEW HOLIDAY EMPLOYEE
+Begsr $evwhld;
+  Dow *in03 = *off;
+    If *in12 = *on;
+      leavesr;
+    Endif;
+    //Clear
+    *in99 = *off;
+    Write EVHLDYCNT;
+    *in99 = *on;
+    rrn13 = 0;
+
+    //load
+    Exec sql declare C13 cursor for Select date , day , remarks from holidays;
+    Exec sql open C13;
+    Exec sql fetch from C13 into :dat1 , :pname , :pcity ;
+
+    Dow SQLCODE = 0;
+      rrn13 += 1;
+      eanvhld = dat1;
+      eanvhday = pname;
+      evhremark = pcity;
+      write EVHLDY;
+      exec sql fetch from C13 into :dat1 , :pname , :pcity ;
+    Enddo;
+
+    Exec sql close c13;
+
+    //display
+    Write nfooter;
+    Exfmt EVHLDYCNT;
+  Enddo;
+Endsr;
+
+// change password employee
+Begsr $chngpassemp;
+  Dow *in03 = *off;
+    Exec sql select team into :pname from emp_master where emp_id = :uid;
+    ECPTEAM = pname;
+    ECPUSER = uid;
+    Exfmt ECPASS;
+    Exec sql select password into :ppass from login where emp_lid = :uid;
+
+    Select;
+      When *in12 = *on;
+        leavesr;
+      When ECPCPASS = *blank;
+        Exsr $clrindemp;
+        *in01 = *on;
+        ECPMSG = 'Current Password should not be blank';
+      When ECPCPASS <> ppass;
+        Exsr $clrindemp;
+        *in01 = *on;
+        ECPMSG = 'Current Password is incorrect';
+      When ECPNPASS = *blank;
+        Exsr $clrindemp;
+        *in02 = *on;
+        ECPMSG = 'New Password should not be blank';
+      When %len(%trim(ECPNPASS)) < 8;
+        Exsr $clrindemp;
+        *in02 = *on;
+        ECPMSG = 'Password should be more than 8 char.';
+      When ECPNPASS = ppass;
+        Exsr $clrindemp;
+        *in02 = *on;
+        ECPMSG = 'Current password and new password not be same';
+      When ECPNPASSV = *blank;
+        Exsr $clrindemp;
+        *in07 = *on;
+        ECPMSG = 'New Password should not be blank';
+      When ECPNPASSV <> ECPNPASS;
+        Exsr $clrindemp;
+        *in07 = *on;
+        ECPMSG = 'New password and Verify password not match';
+      Other;
+        Exsr $clrindemp;
+        Exsr $insertpassemp;
+    Endsl;
+  Enddo;
+Endsr;
+
+//clear ind for password
+Begsr $clrindemp;
+  *in01 = *off;
+  *in02 = *off;
+  *in07 = *off;
+Endsr;
+
+// update password for employee
+Begsr $insertpassemp;
+  Exec sql update login set password = :ECPNPASSV where emp_lid = :uid;
+  ECPMSG = 'Succefully Updated';
+  Exfmt ECPASS;
+  Reset ECPASS;
+Endsr;
+
+// update leaves
+Begsr $autoleavesupdt;
+  Exec sql Select bl.lst_updt, emp.role into :dat1 , :prole from leavebal bl inner join emp_master emp on emp.emp_id = bl.emp_bid where emp.emp_id = :uid;
+  Exec sql Select char((current date),ISO) into :dcy FROM sysibm.sysdummy1;
+
+  mnthdiff = %int(%subst(%char(dcy) : 6 : 2)) - %int(%subst(%char(dat1) : 6 : 2));
+
+  If dat1 <> dcy and prole <> 'A';
+    Select;
+      When mnthdiff = 1 ;
+        mnthmlty = 1 ;
+      When mnthdiff = 2 ;
+        mnthmlty = 2 ;
+      When mnthdiff = 3 ;
+        mnthmlty = 3 ;
+      When mnthdiff = 4 ;
+        mnthmlty = 4 ;
+      When mnthdiff = 5 ;
+        mnthmlty = 5 ;
+      When mnthdiff = 6 ;
+        mnthmlty = 6 ;
+      When mnthdiff = 7 ;
+        mnthmlty = 7 ;
+      When mnthdiff = 8 ;
+        mnthmlty = 8 ;
+      When mnthdiff = 9 ;
+        mnthmlty = 9 ;
+      When mnthdiff = 10;
+        mnthmlty = 10 ;
+      When mnthdiff = 11 ;
+        mnthmlty = 11 ;
+      When mnthdiff = 12 ;
+        mnthmlty = 12 ;
+    Endsl;
+
+    Exec sql update leavebal set lst_updt = :dcy , cl = cl + :mnthmlty * 0.5 , el = el + :mnthmlty * 1 where emp_bid = :uid;
+  Endif;
+Endsr;
